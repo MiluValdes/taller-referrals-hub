@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { stageLabels } from "@/config/echo";
+import type { CurrentStage } from "@/lib/echo-stage";
 import type { Referral } from "@/lib/referrals";
 
 type Column = { header: string; cell: (r: Referral) => ReactNode };
@@ -22,6 +24,19 @@ function CandidateName({ referral }: { referral: Referral }) {
   );
 }
 
+function StageCell({ stage }: { stage: CurrentStage | undefined }) {
+  if (stage?.status === "inEcho") {
+    return (
+      <span>
+        <span className="font-medium">{stage.stage}</span>
+        {stage.role && <span className="block text-xs text-slate-500">{stage.role}</span>}
+      </span>
+    );
+  }
+  if (stage?.status === "notInEcho") return stageLabels.notInEcho;
+  return <span className="text-slate-500">{stageLabels.unavailable}</span>;
+}
+
 const referrerColumn: Column = {
   header: "Referrer",
   cell: (r) => r.referrerName || r.referrerEmail,
@@ -36,8 +51,17 @@ const columns: Column[] = [
 ];
 
 /** Server component: only the cells rendered here reach the browser. */
-export function ReferralsTable({ referrals, showReferrer }: { referrals: Referral[]; showReferrer: boolean }) {
-  const shown = showReferrer ? [referrerColumn, ...columns] : columns;
+export function ReferralsTable({
+  referrals,
+  stages,
+  showReferrer,
+}: {
+  referrals: Referral[];
+  stages: Map<number, CurrentStage>;
+  showReferrer: boolean;
+}) {
+  const stageColumn: Column = { header: "Current stage", cell: (r) => <StageCell stage={stages.get(r.row)} /> };
+  const shown = showReferrer ? [referrerColumn, stageColumn, ...columns] : [stageColumn, ...columns];
 
   return (
     <>

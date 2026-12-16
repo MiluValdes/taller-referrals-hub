@@ -1,5 +1,6 @@
 import { ReferralsTable } from "@/components/ReferralsTable";
 import { referralFormUrl } from "@/config/links";
+import { getCurrentStages } from "@/lib/echo-stage";
 import { getReferralsPageData } from "@/lib/referral-sheet";
 import { requireUser } from "@/lib/session";
 
@@ -18,6 +19,8 @@ export default async function MyReferralsPage({
   } catch (error) {
     console.error("Could not read the referrals sheet:", error);
   }
+  // Computed on every load; Echo answers are reused for at most 2 minutes. Never throws.
+  const stages = data ? await getCurrentStages(data.referrals) : new Map();
 
   return (
     <section>
@@ -75,7 +78,7 @@ export default async function MyReferralsPage({
             </a>
           </div>
         ) : (
-          <ReferralsTable referrals={data.referrals} showReferrer={user.isAdmin} />
+          <ReferralsTable referrals={data.referrals} stages={stages} showReferrer={user.isAdmin} />
         )}
       </div>
     </section>
