@@ -37,6 +37,10 @@ Scripts:
 | `AUTH_GOOGLE_SECRET` | For Google login  | OAuth client secret from Google Cloud.                                                      |
 | `DEMO_MODE`          | No                | `true` enables the demo sign-in at `/demo-sign-in`. Unset, that route answers 404. **Never set it in production.** |
 | `AUTH_TRUST_HOST`    | Only outside Vercel | `true` lets Auth.js trust the request's host when running `npm start` locally (otherwise it fails with `UntrustedHost`). Not needed on Vercel or with `npm run dev`. |
+| `GOOGLE_SHEET_ID`    | No                | Referrals sheet id. Defaults to `1YhFtYgnGnQjwZQHxCkEeMKrIyiGIFt97bQh8IaADo8k`.              |
+| `GOOGLE_SHEET_TAB`   | No                | Tab the form writes to. Defaults to `Control New Referrals (Form)`.                         |
+| `GOOGLE_SERVICE_ACCOUNT_EMAIL` | In production | Service account email (see [Referrals Google Sheet](#referrals-google-sheet)). Required in production: without it the page shows an error (mock data only in demo mode or local development). |
+| `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | In production | The service account's `private_key`. Pasting it with literal `\n` sequences (as in the JSON file) works. |
 
 ## Google OAuth client
 
@@ -55,9 +59,36 @@ Only verified Google emails ending in `@tallertechnologies.net` or `@tallertechn
 Admins are listed in `config/access.ts` (`adminEmails`). Emails are compared case-insensitively and trimmed.
 Server code gets the signed-in user and whether they are an admin with `requireUser()` from `lib/session.ts`.
 
+## Referrals Google Sheet
+
+Referrals come from the Google Form's response sheet, read on the server with a Google service account.
+Columns are found by header text (`config/sheet.ts`), so columns can be added or reordered; only the ten listed
+there are read, and the internal recruiter columns (Applicable?, Why they are not applicable?, Notas, counters) never are.
+Reads are cached for up to 5 minutes, so new submissions show up within 5 minutes without a redeploy.
+
+With `DEMO_MODE=true` the app reads the mock sheet in `mock/referral-sheet.ts` (sample referrers Ana, Bruno and Carla).
+Without the service account env vars it also uses the mock in local development (`npm run dev`), but **never in
+production**: there, missing credentials are a configuration error, so the page shows its friendly error and the
+server log names the missing env vars. Fake data never reaches real users. The rule lives in `lib/data-mode.ts`.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) (the OAuth client's project is fine) open
+   **APIs & Services → Library**, search **Google Sheets API** and click **Enable**.
+2. Go to **IAM & Admin → Service Accounts → Create service account**. Name it (e.g. `referrals-hub-reader`); it needs no roles.
+3. Open the service account → **Keys → Add key → Create new key → JSON**. A JSON file downloads; keep it private.
+4. Open the referrals sheet → **Share**, paste the service account email (`…@….iam.gserviceaccount.com`) and give it **Viewer** access.
+5. Set the env vars (locally in `.env.local`, on Vercel in **Settings → Environment Variables**):
+   - `GOOGLE_SERVICE_ACCOUNT_EMAIL` = the JSON's `client_email`
+   - `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` = the JSON's `private_key` as is, from `-----BEGIN PRIVATE KEY-----`
+     to `-----END PRIVATE KEY-----\n` (in `.env.local`, wrap it in double quotes)
+   - `GOOGLE_SHEET_ID` / `GOOGLE_SHEET_TAB` only if they differ from the defaults
+
+If the sheet can't be read (wrong key, sheet not shared, a required column renamed), the page shows a friendly error
+and the server log (on Vercel: **Logs**) says why.
+
 ## Deploy on Vercel
 
 1. Import the GitHub repository in Vercel (framework preset: Next.js; no other settings needed).
-2. In **Settings → Environment Variables** add `AUTH_SECRET`, `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`.
+2. In **Settings → Environment Variables** add `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`,
+   `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`.
    Leave `DEMO_MODE` unset for production (set it only on a demo/preview deployment if you want the demo sign-in there).
 3. Deploy, then add `https://<your-vercel-domain>/api/auth/callback/google` to the Google OAuth client's authorized redirect URIs.

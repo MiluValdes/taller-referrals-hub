@@ -1,14 +1,82 @@
-export default function MyReferralsPage() {
+import { ReferralsTable } from "@/components/ReferralsTable";
+import { referralFormUrl } from "@/config/links";
+import { getReferralsPageData } from "@/lib/referral-sheet";
+import { requireUser } from "@/lib/session";
+
+export default async function MyReferralsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ referrer?: string | string[] }>;
+}) {
+  const user = await requireUser();
+  const { referrer: param } = await searchParams;
+  const referrer = typeof param === "string" && param.trim() ? param : undefined;
+
+  let data: Awaited<ReturnType<typeof getReferralsPageData>> | null = null;
+  try {
+    data = await getReferralsPageData(user, referrer);
+  } catch (error) {
+    console.error("Could not read the referrals sheet:", error);
+  }
+
   return (
     <section>
-      <h1 className="text-2xl font-semibold">My referrals</h1>
-      <p className="mt-1 text-slate-600">Follow the people you referred to Taller.</p>
+      <h1 className="text-2xl font-semibold">{user.isAdmin ? "All referrals" : "My referrals"}</h1>
+      <p className="mt-1 text-slate-600">
+        {user.isAdmin ? "Every referral submitted through the form." : "Follow the people you referred to Taller."}
+      </p>
 
-      <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-        <p className="font-medium">No referrals yet</p>
-        <p className="mt-1 text-sm text-slate-600">
-          When you refer someone with &ldquo;Refer someone new&rdquo;, they will show up here.
-        </p>
+      {data && user.isAdmin && (
+        <form method="get" className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <label htmlFor="referrer" className="text-sm font-medium text-slate-700">
+            Referrer
+          </label>
+          <select
+            id="referrer"
+            name="referrer"
+            defaultValue={referrer?.trim().toLowerCase() ?? ""}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          >
+            <option value="">All referrers</option>
+            {data.referrers.map((r) => (
+              <option key={r.email} value={r.email}>
+                {r.name} ({r.email})
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          >
+            Filter
+          </button>
+        </form>
+      )}
+
+      <div className="mt-6">
+        {!data ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-8 text-center">
+            <p className="font-medium">We couldn&rsquo;t load the referrals right now</p>
+            <p className="mt-1 text-sm text-slate-600">Please try again in a few minutes.</p>
+          </div>
+        ) : data.referrals.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+            <p className="font-medium">No referrals yet</p>
+            <p className="mt-1 text-sm text-slate-600">
+              When you refer someone, they will show up here within a few minutes.
+            </p>
+            <a
+              href={referralFormUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+            >
+              Refer someone new
+            </a>
+          </div>
+        ) : (
+          <ReferralsTable referrals={data.referrals} showReferrer={user.isAdmin} />
+        )}
       </div>
     </section>
   );
