@@ -24,7 +24,7 @@ export const mockEcho: {
     "c-101": [
       { role: "Senior React Developer", stage: "1st Client Interview Scheduled", source: "Taller Referral", createdAt: "2026-10-05T12:00:00Z" },
     ],
-    // A previous 'Taller Recruitment' process, then the current referral one.
+    // A previous 'Taller Recruitment' process, then the current referral one (admission rule 4).
     "c-102": [
       { role: "Java Developer", stage: "Rejected by Client", source: "Taller Recruitment", createdAt: "2025-04-14T12:00:00Z" },
       { role: "Java Backend Engineer", stage: "Screened Candidate to be Reviewed", source: "Taller Referral", createdAt: "2026-10-22T12:00:00Z" },
@@ -36,7 +36,9 @@ export const mockEcho: {
     "c-104": [
       { role: "Data Engineer", stage: "Technical Interview Scheduled", source: "Taller Referral", createdAt: "2026-11-20T12:00:00Z" },
     ],
+    // An earlier 'Taller Referral' process: does not reject the new referral.
     "c-105": [
+      { role: "UX Designer", stage: "Withdrew", source: "Taller Referral", createdAt: "2024-06-10T12:00:00Z" },
       { role: "Product Designer", stage: "Offer Sent", source: "Taller Referral", createdAt: "2026-12-03T12:00:00Z" },
     ],
     "c-106": [
