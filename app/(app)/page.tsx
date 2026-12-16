@@ -1,7 +1,8 @@
 import { ReferralsTable } from "@/components/ReferralsTable";
 import { referralFormUrl } from "@/config/links";
+import { getAdmissions } from "@/lib/admission";
 import { getCurrentStages } from "@/lib/echo-stage";
-import { getReferralsPageData } from "@/lib/referral-sheet";
+import { getAllReferrals, getReferralsPageData } from "@/lib/referral-sheet";
 import { requireUser } from "@/lib/session";
 
 export default async function MyReferralsPage({
@@ -19,8 +20,10 @@ export default async function MyReferralsPage({
   } catch (error) {
     console.error("Could not read the referrals sheet:", error);
   }
-  // Computed on every load; Echo answers are reused for at most 2 minutes. Never throws.
-  const stages = data ? await getCurrentStages(data.referrals) : new Map();
+  // Computed on every load; Echo answers are reused for at most 2 minutes (shared by both). Never throw.
+  const [stages, admissions] = data
+    ? await Promise.all([getCurrentStages(data.referrals), getAdmissions(data.referrals, await getAllReferrals())])
+    : [new Map(), new Map()];
 
   return (
     <section>
@@ -78,7 +81,7 @@ export default async function MyReferralsPage({
             </a>
           </div>
         ) : (
-          <ReferralsTable referrals={data.referrals} stages={stages} showReferrer={user.isAdmin} />
+          <ReferralsTable referrals={data.referrals} stages={stages} admissions={admissions} showReferrer={user.isAdmin} />
         )}
       </div>
     </section>

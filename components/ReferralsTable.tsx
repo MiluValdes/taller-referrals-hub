@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { admissionLabels } from "@/config/admission";
 import { stageLabels } from "@/config/echo";
+import type { Admission } from "@/lib/admission";
 import type { CurrentStage } from "@/lib/echo-stage";
 import type { Referral } from "@/lib/referrals";
 
@@ -37,6 +39,21 @@ function StageCell({ stage }: { stage: CurrentStage | undefined }) {
   return <span className="text-slate-500">{stageLabels.unavailable}</span>;
 }
 
+const badgeStyles: Record<Admission["status"], string> = {
+  accepted: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+  rejected: "bg-rose-50 text-rose-700 ring-rose-600/20",
+  pending: "bg-slate-100 text-slate-600 ring-slate-500/20",
+};
+
+function AdmissionBadge({ admission }: { admission: Admission | undefined }) {
+  const status = admission?.status ?? "pending";
+  return (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ${badgeStyles[status]}`}>
+      {admissionLabels[status]}
+    </span>
+  );
+}
+
 const referrerColumn: Column = {
   header: "Referrer",
   cell: (r) => r.referrerName || r.referrerEmail,
@@ -54,14 +71,27 @@ const columns: Column[] = [
 export function ReferralsTable({
   referrals,
   stages,
+  admissions,
   showReferrer,
 }: {
   referrals: Referral[];
   stages: Map<number, CurrentStage>;
+  admissions: Map<number, Admission>;
   showReferrer: boolean;
 }) {
   const stageColumn: Column = { header: "Current stage", cell: (r) => <StageCell stage={stages.get(r.row)} /> };
-  const shown = showReferrer ? [referrerColumn, stageColumn, ...columns] : [stageColumn, ...columns];
+  const admissionColumns: Column[] = [
+    { header: "Admission", cell: (r) => <AdmissionBadge admission={admissions.get(r.row)} /> },
+    {
+      header: "Reason",
+      cell: (r) => {
+        const admission = admissions.get(r.row);
+        return admission?.status === "rejected" ? admission.reason : "";
+      },
+    },
+  ];
+  const leading = showReferrer ? [referrerColumn, stageColumn] : [stageColumn];
+  const shown = [...leading, ...admissionColumns, ...columns];
 
   return (
     <>

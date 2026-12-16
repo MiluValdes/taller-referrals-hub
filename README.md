@@ -43,6 +43,8 @@ Scripts:
 | `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | In production | The service account's `private_key`. Pasting it with literal `\n` sequences (as in the JSON file) works. |
 | `ECHO_API_URL`       | In production     | Base URL of Echo's API (see [Echo](#echo-current-stage)).                                   |
 | `ECHO_API_TOKEN`     | In production     | Echo API token, sent as `Authorization: Bearer …`. Never logged.                             |
+| `PSA_API_URL`        | In production     | Base URL of Taller PSA's API, for the Talents Database (see [Admission](#admission)).        |
+| `PSA_API_TOKEN`      | In production     | Taller PSA API token, sent as `Authorization: Bearer …`. Never logged.                       |
 
 ## Google OAuth client
 
@@ -106,10 +108,41 @@ Echo's API is not documented yet: its paths and field names are all in `httpEcho
   As with the sheet, **never in production**: there, missing vars make every row show 'Stage unavailable' and the
   server log names the missing vars.
 
+## Admission
+
+The 'Admission' column says whether a referral counts for the Referrals Program: **Accepted**, or **Not accepted**
+with the first reason that applies in 'Reason', checking in this order (`lib/admission.ts`, texts in `config/admission.ts`):
+
+1. **Already worked at Taller** – the candidate is a current or former talent in Taller PSA's Talents Database.
+2. **Lives outside Latin America** – 'Your Referral's Current Country of Residence' is not in the Latin America &
+   Caribbean list in `config/latin-america.ts`. Countries are compared lowercase, without accents and trimmed, and the
+   list includes Spanish and Portuguese spellings (Brasil, República Dominicana…); add other spellings there. A blank
+   country is not rejected.
+3. **Already referred by another Taller talent** – the same candidate was submitted earlier by a different referrer.
+   Only the earliest Timestamp is eligible; a referrer submitting the same person twice is not rejected by this rule.
+4. **Already in Taller's candidate database** – the candidate has an Echo process created before the referral whose
+   source is one of the Taller sources in `tallerSources` (`config/admission.ts`, starting with 'Taller Recruitment').
+   'Taller Referral' processes never reject.
+
+The same candidate means the same email, LinkedIn URL or name (lowercase, no accents, spaces collapsed), as in Echo
+(`lib/candidate-match.ts`). The rules run on the server; the browser only gets each referral's Admission and Reason.
+If Taller PSA or Echo can't be reached, the affected referrals show **Pending check** (unless an earlier rule already
+rejects them), the rest of the page still loads and the server log says why (never with the token).
+
+All Taller PSA access goes through the adapter in `lib/psa.ts`. Its API is not documented yet: the path and field
+names are in `httpPsaClient`, to adjust once confirmed.
+
+- Set `PSA_API_URL` and `PSA_API_TOKEN` (locally in `.env.local`, on Vercel in **Settings → Environment Variables**).
+- With `DEMO_MODE=true`, or in local development without those vars, the app uses the mock Talents Database in
+  `mock/psa.ts`. The sample referrals then show one rejection per rule (Camila Torres, Javier Ruiz, Bruno's Diego
+  Silva, Mateo Gómez), Valentina Rojas accepted despite an earlier 'Taller Referral' process, and the rest accepted.
+  As with Echo, **never in production**: there, missing vars make every row show 'Pending check'.
+
 ## Deploy on Vercel
 
 1. Import the GitHub repository in Vercel (framework preset: Next.js; no other settings needed).
 2. In **Settings → Environment Variables** add `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`,
-   `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, `ECHO_API_URL` and `ECHO_API_TOKEN`.
+   `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, `ECHO_API_URL`, `ECHO_API_TOKEN`,
+   `PSA_API_URL` and `PSA_API_TOKEN`.
    Leave `DEMO_MODE` unset for production (set it only on a demo/preview deployment if you want the demo sign-in there).
 3. Deploy, then add `https://<your-vercel-domain>/api/auth/callback/google` to the Google OAuth client's authorized redirect URIs.
