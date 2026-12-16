@@ -1,9 +1,11 @@
 import { ReferralsTable } from "@/components/ReferralsTable";
 import { referralFormUrl } from "@/config/links";
+import { suggestionTexts } from "@/config/suggestion";
 import { getAdmissions } from "@/lib/admission";
 import { getCurrentStages } from "@/lib/echo-stage";
 import { getAllReferrals, getReferralsPageData } from "@/lib/referral-sheet";
 import { requireUser } from "@/lib/session";
+import { getSuggestions } from "@/lib/suggestion";
 
 export default async function MyReferralsPage({
   searchParams,
@@ -24,6 +26,8 @@ export default async function MyReferralsPage({
   const [stages, admissions] = data
     ? await Promise.all([getCurrentStages(data.referrals), getAdmissions(data.referrals, await getAllReferrals())])
     : [new Map(), new Map()];
+  // Not awaited: the table renders first and each row's suggestion streams in when ready.
+  const suggestions = data ? getSuggestions(data.referrals, admissions) : new Map();
 
   return (
     <section>
@@ -81,7 +85,16 @@ export default async function MyReferralsPage({
             </a>
           </div>
         ) : (
-          <ReferralsTable referrals={data.referrals} stages={stages} admissions={admissions} showReferrer={user.isAdmin} />
+          <>
+            <ReferralsTable
+              referrals={data.referrals}
+              stages={stages}
+              admissions={admissions}
+              suggestions={suggestions}
+              showReferrer={user.isAdmin}
+            />
+            <p className="mt-3 text-sm text-slate-600">{suggestionTexts.threshold}</p>
+          </>
         )}
       </div>
     </section>
