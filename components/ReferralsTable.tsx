@@ -1,9 +1,11 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { admissionLabels } from "@/config/admission";
 import { stageLabels } from "@/config/echo";
+import { matchLabels, suggestionTexts, type MatchScore } from "@/config/suggestion";
 import type { Admission } from "@/lib/admission";
 import type { CurrentStage } from "@/lib/echo-stage";
 import type { Referral } from "@/lib/referrals";
+import type { Suggestion } from "@/lib/suggestion";
 
 type Column = { header: string; cell: (r: Referral) => ReactNode };
 
@@ -54,6 +56,40 @@ function AdmissionBadge({ admission }: { admission: Admission | undefined }) {
   );
 }
 
+/** Stars with the scale label as accessible text; the reason shows on hover (title) and on tap or click (details). */
+function MatchStars({ score, reason }: { score: MatchScore; reason: string }) {
+  return (
+    <details>
+      <summary title={reason} className="cursor-pointer list-none whitespace-nowrap [&::-webkit-details-marker]:hidden">
+        <span aria-hidden="true" className="text-amber-500">
+          {"★".repeat(score)}
+          <span className="text-slate-300">{"★".repeat(5 - score)}</span>
+        </span>
+        <span className="sr-only">{`${score} out of 5, ${matchLabels[score]}`}</span>
+      </summary>
+      <p className="mt-1 max-w-xs text-xs text-slate-600">{reason}</p>
+    </details>
+  );
+}
+
+async function SuggestionCell({ suggestion, part }: { suggestion: Promise<Suggestion>; part: "role" | "match" }) {
+  const s = await suggestion;
+  if (s.status !== "suggested") {
+    return <span className="text-slate-500">{part === "role" ? suggestionTexts.notAvailable : suggestionTexts.none}</span>;
+  }
+  return part === "role" ? s.role : <MatchStars score={s.score} reason={s.reason} />;
+}
+
+/** Streams in once the row's suggestion is ready; '—' for referrals that get none (not Accepted). */
+function Suggested({ suggestion, part }: { suggestion: Promise<Suggestion> | undefined; part: "role" | "match" }) {
+  if (!suggestion) return <span className="text-slate-500">{suggestionTexts.none}</span>;
+  return (
+    <Suspense fallback={<span className="animate-pulse text-slate-400">…</span>}>
+      <SuggestionCell suggestion={suggestion} part={part} />
+    </Suspense>
+  );
+}
+
 const referrerColumn: Column = {
   header: "Referrer",
   cell: (r) => r.referrerName || r.referrerEmail,
@@ -72,11 +108,13 @@ export function ReferralsTable({
   referrals,
   stages,
   admissions,
+  suggestions,
   showReferrer,
 }: {
   referrals: Referral[];
   stages: Map<number, CurrentStage>;
   admissions: Map<number, Admission>;
+  suggestions: Map<number, Promise<Suggestion>>;
   showReferrer: boolean;
 }) {
   const stageColumn: Column = { header: "Current stage", cell: (r) => <StageCell stage={stages.get(r.row)} /> };
@@ -89,6 +127,8 @@ export function ReferralsTable({
         return admission?.status === "rejected" ? admission.reason : "";
       },
     },
+    { header: "Suggested role", cell: (r) => <Suggested suggestion={suggestions.get(r.row)} part="role" /> },
+    { header: "Match", cell: (r) => <Suggested suggestion={suggestions.get(r.row)} part="match" /> },
   ];
   const leading = showReferrer ? [referrerColumn, stageColumn] : [stageColumn];
   const shown = [...leading, ...admissionColumns, ...columns];
