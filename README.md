@@ -41,6 +41,8 @@ Scripts:
 | `GOOGLE_SHEET_TAB`   | No                | Tab the form writes to. Defaults to `Control New Referrals (Form)`.                         |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | In production | Service account email (see [Referrals Google Sheet](#referrals-google-sheet)). Required in production: without it the page shows an error (mock data only in demo mode or local development). |
 | `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | In production | The service account's `private_key`. Pasting it with literal `\n` sequences (as in the JSON file) works. |
+| `ECHO_API_URL`       | In production     | Base URL of Echo's API (see [Echo](#echo-current-stage)).                                   |
+| `ECHO_API_TOKEN`     | In production     | Echo API token, sent as `Authorization: Bearer …`. Never logged.                             |
 
 ## Google OAuth client
 
@@ -85,10 +87,29 @@ server log names the missing env vars. Fake data never reaches real users. The r
 If the sheet can't be read (wrong key, sheet not shared, a required column renamed), the page shows a friendly error
 and the server log (on Vercel: **Logs**) says why.
 
+## Echo (current stage)
+
+The 'Current stage' column shows where each candidate is in Echo, Taller's ATS: the stage name exactly as Echo
+names it, plus the process's role. The candidate is looked up by email, then LinkedIn URL, then name (lowercase, no
+accents, spaces collapsed); the first match wins (`lib/candidate-match.ts`). With several processes, the most recent
+one counts. Not found in Echo: 'Received – pending review'. Echo down or answering an error: that row shows
+'Stage unavailable', the rest of the page still loads and the server log says why (never with the token).
+Stages are looked up on every page load, at most 5 at a time, and Echo answers are reused for at most 2 minutes
+(`config/echo.ts`), so a stage change in Echo shows up within 2 minutes.
+
+All Echo access goes through the adapter in `lib/echo.ts` (find a candidate, list their processes, list open roles).
+Echo's API is not documented yet: its paths and field names are all in `httpEchoClient`, to adjust once confirmed.
+
+- Set `ECHO_API_URL` and `ECHO_API_TOKEN` (locally in `.env.local`, on Vercel in **Settings → Environment Variables**).
+- With `DEMO_MODE=true`, or in local development without those vars, the app uses the mock Echo in `mock/echo.ts`:
+  the sample referrals get a mix of stages, and Sofía Herrera and Camila Torres show 'Received – pending review'.
+  As with the sheet, **never in production**: there, missing vars make every row show 'Stage unavailable' and the
+  server log names the missing vars.
+
 ## Deploy on Vercel
 
 1. Import the GitHub repository in Vercel (framework preset: Next.js; no other settings needed).
 2. In **Settings → Environment Variables** add `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`,
-   `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`.
+   `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, `ECHO_API_URL` and `ECHO_API_TOKEN`.
    Leave `DEMO_MODE` unset for production (set it only on a demo/preview deployment if you want the demo sign-in there).
 3. Deploy, then add `https://<your-vercel-domain>/api/auth/callback/google` to the Google OAuth client's authorized redirect URIs.
