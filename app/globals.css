@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+@theme {
+  --color-brand-black: #0a0a0a;
+  --color-brand-red: #ff4040;
+  --color-brand-red-hover: #e62e2e;
+  /* Small red text on white: #ff4040 is only 3.5:1 there, this is 5:1 (WCAG AA). */
+  --color-brand-red-dark: #d42a2a;
+  --font-sans: var(--font-fredoka), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  :where(a, button, select, summary):focus-visible {
+    outline: 2px solid var(--color-brand-red);
+    outline-offset: 2px;
+  }
+}

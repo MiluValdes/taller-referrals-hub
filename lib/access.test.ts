@@ -38,4 +38,12 @@ describe("isAdminEmail", () => {
     expect(isAdminEmail("ana@tallertechnologies.net", admins)).toBe(false);
     expect(isAdminEmail("recruiter@tallertechnologies.com", admins)).toBe(false);
   });
+
+  it("reports the configured recruiters as admin with the default list, and no one else", () => {
+    expect(isAdminEmail("milagros.valdes@tallertechnologies.net")).toBe(true);
+    expect(isAdminEmail("victoria.sarmiento@tallertechnologies.net")).toBe(true);
+    expect(isAdminEmail("rosario.valdes@tallertechnologies.net")).toBe(true);
+    expect(isAdminEmail("ana@tallertechnologies.net")).toBe(false);
+    expect(isAdminEmail("milagros.valdes@tallertechnologies.com")).toBe(false);
+  });
 });

@@ -22,7 +22,7 @@ function CandidateName({ referral }: { referral: Referral }) {
   const url = linkedinUrl(referral.linkedin);
   if (!url) return <span className="font-medium">{referral.candidateName}</span>;
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium text-indigo-700 hover:underline">
+    <a href={url} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-red-dark hover:underline">
       {referral.candidateName}
     </a>
   );
@@ -33,18 +33,18 @@ function StageCell({ stage }: { stage: CurrentStage | undefined }) {
     return (
       <span>
         <span className="font-medium">{stage.stage}</span>
-        {stage.role && <span className="block text-xs text-slate-500">{stage.role}</span>}
+        {stage.role && <span className="block text-xs text-neutral-500">{stage.role}</span>}
       </span>
     );
   }
   if (stage?.status === "notInEcho") return stageLabels.notInEcho;
-  return <span className="text-slate-500">{stageLabels.unavailable}</span>;
+  return <span className="text-neutral-500">{stageLabels.unavailable}</span>;
 }
 
 const badgeStyles: Record<Admission["status"], string> = {
-  accepted: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  rejected: "bg-rose-50 text-rose-700 ring-rose-600/20",
-  pending: "bg-slate-100 text-slate-600 ring-slate-500/20",
+  accepted: "bg-emerald-100 text-emerald-800 ring-emerald-600/50",
+  rejected: "bg-rose-100 text-rose-800 ring-rose-600/50",
+  pending: "bg-neutral-200 text-neutral-700 ring-neutral-500/50",
 };
 
 function AdmissionBadge({ admission }: { admission: Admission | undefined }) {
@@ -61,13 +61,13 @@ function MatchStars({ score, reason }: { score: MatchScore; reason: string }) {
   return (
     <details>
       <summary title={reason} className="cursor-pointer list-none whitespace-nowrap [&::-webkit-details-marker]:hidden">
-        <span aria-hidden="true" className="text-amber-500">
+        <span aria-hidden="true" className="text-amber-600">
           {"★".repeat(score)}
-          <span className="text-slate-300">{"★".repeat(5 - score)}</span>
+          <span className="text-neutral-500">{"★".repeat(5 - score)}</span>
         </span>
         <span className="sr-only">{`${score} out of 5, ${matchLabels[score]}`}</span>
       </summary>
-      <p className="mt-1 max-w-xs text-xs text-slate-600">{reason}</p>
+      <p className="mt-1 max-w-xs text-xs text-neutral-600">{reason}</p>
     </details>
   );
 }
@@ -75,16 +75,16 @@ function MatchStars({ score, reason }: { score: MatchScore; reason: string }) {
 async function SuggestionCell({ suggestion, part }: { suggestion: Promise<Suggestion>; part: "role" | "match" }) {
   const s = await suggestion;
   if (s.status !== "suggested") {
-    return <span className="text-slate-500">{part === "role" ? suggestionTexts.notAvailable : suggestionTexts.none}</span>;
+    return <span className="text-neutral-500">{part === "role" ? suggestionTexts.notAvailable : suggestionTexts.none}</span>;
   }
   return part === "role" ? s.role : <MatchStars score={s.score} reason={s.reason} />;
 }
 
 /** Streams in once the row's suggestion is ready; '—' for referrals that get none (not Accepted). */
 function Suggested({ suggestion, part }: { suggestion: Promise<Suggestion> | undefined; part: "role" | "match" }) {
-  if (!suggestion) return <span className="text-slate-500">{suggestionTexts.none}</span>;
+  if (!suggestion) return <span className="text-neutral-500">{suggestionTexts.none}</span>;
   return (
-    <Suspense fallback={<span className="animate-pulse text-slate-400">…</span>}>
+    <Suspense fallback={<span className="animate-pulse text-neutral-400">…</span>}>
       <SuggestionCell suggestion={suggestion} part={part} />
     </Suspense>
   );
@@ -138,13 +138,13 @@ export function ReferralsTable({
       {/* Mobile: cards */}
       <ul className="space-y-3 md:hidden">
         {referrals.map((r) => (
-          <li key={r.row} className="rounded-xl border border-slate-200 bg-white p-4">
+          <li key={r.row} className="rounded-xl bg-white p-4 text-neutral-900">
             <CandidateName referral={r} />
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
               {shown.map((c) => (
                 <div key={c.header} className="contents">
-                  <dt className="text-slate-500">{c.header}</dt>
-                  <dd className="text-slate-800">{c.cell(r)}</dd>
+                  <dt className="text-neutral-500">{c.header}</dt>
+                  <dd className="text-neutral-800">{c.cell(r)}</dd>
                 </div>
               ))}
             </dl>
@@ -153,9 +153,9 @@ export function ReferralsTable({
       </ul>
 
       {/* Desktop: table */}
-      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
+      <div className="hidden overflow-x-auto rounded-xl bg-white text-neutral-900 md:block">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+          <thead className="border-b border-neutral-200 bg-neutral-100 text-neutral-600">
             <tr>
               <th className="px-4 py-3 font-medium">Candidate</th>
               {shown.map((c) => (
@@ -165,14 +165,14 @@ export function ReferralsTable({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-neutral-200">
             {referrals.map((r) => (
               <tr key={r.row}>
                 <td className="px-4 py-3">
                   <CandidateName referral={r} />
                 </td>
                 {shown.map((c) => (
-                  <td key={c.header} className="px-4 py-3 text-slate-800">
+                  <td key={c.header} className="px-4 py-3 text-neutral-800">
                     {c.cell(r)}
                   </td>
                 ))}

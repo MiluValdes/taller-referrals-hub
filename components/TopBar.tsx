@@ -4,21 +4,21 @@ import { openPositionsUrl, referralFormUrl } from "@/config/links";
 
 export function TopBar({ email }: { email: string }) {
   return (
-    <header className="border-b border-slate-200 bg-white">
+    <header className="border-b border-white/10 bg-brand-black">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
-        <Link href="/" className="font-semibold text-slate-900">
+        <Link href="/" className="font-semibold text-white">
           Referrals Hub
         </Link>
 
         <div className="flex min-w-0 items-center gap-3 sm:order-last">
-          <span className="hidden truncate text-sm text-slate-500 md:inline">{email}</span>
+          <span className="hidden truncate text-sm text-neutral-400 md:inline">{email}</span>
           <form
             action={async () => {
               "use server";
               await signOut({ redirectTo: "/sign-in" });
             }}
           >
-            <button type="submit" className="text-sm text-slate-600 hover:text-slate-900">
+            <button type="submit" className="rounded-lg border border-neutral-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/10">
               Sign out
             </button>
           </form>
@@ -29,7 +29,7 @@ export function TopBar({ email }: { email: string }) {
             href={referralFormUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg bg-indigo-600 px-3 py-2 text-center text-sm font-medium whitespace-nowrap text-white hover:bg-indigo-700"
+            className="rounded-lg bg-brand-red px-3 py-2 text-center text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-red-hover"
           >
             Refer someone new
           </a>
@@ -37,7 +37,7 @@ export function TopBar({ email }: { email: string }) {
             href={openPositionsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-center text-sm font-medium whitespace-nowrap text-slate-700 hover:bg-slate-100"
+            className="rounded-lg border border-neutral-500 px-3 py-2 text-center text-sm font-medium whitespace-nowrap text-white hover:bg-white/10"
           >
             Open positions
           </a>

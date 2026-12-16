@@ -11,9 +11,9 @@ export default async function DemoSignInPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-8 text-neutral-900 shadow-sm">
         <h1 className="text-center text-2xl font-semibold">Demo sign-in</h1>
-        <p className="mt-2 text-center text-sm text-slate-600">Choose who you want to be.</p>
+        <p className="mt-2 text-center text-sm text-neutral-600">Choose who you want to be.</p>
 
         <form
           className="mt-6 space-y-2"
@@ -28,17 +28,17 @@ export default async function DemoSignInPage() {
               type="submit"
               name="email"
               value={user.email}
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-left hover:bg-slate-50"
+              className="w-full rounded-lg border border-neutral-300 px-4 py-2.5 text-left hover:bg-neutral-100"
             >
               <span className="block font-medium">
                 {user.name}
                 {user.isAdmin && (
-                  <span className="ml-2 rounded bg-indigo-100 px-1.5 py-0.5 text-xs text-indigo-700">
+                  <span className="ml-2 rounded px-1.5 py-0.5 text-xs font-semibold text-brand-red-dark ring-1 ring-brand-red ring-inset">
                     Admin
                   </span>
                 )}
               </span>
-              <span className="block truncate text-sm text-slate-500">{user.email}</span>
+              <span className="block truncate text-sm text-neutral-500">{user.email}</span>
             </button>
           ))}
         </form>
