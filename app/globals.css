@@ -15,3 +15,36 @@
     outline-offset: 2px;
   }
 }
+
+/*
+ * Referrals table: a soft fade on the right edge while there is more to scroll (CSS scroll-driven animation; with no
+ * overflow the timeline is inactive and the fade stays hidden). Browsers without support show no fade; the sticky
+ * Candidate column still makes the scroll clear.
+ */
+.table-scroll-fade {
+  timeline-scope: --table-x;
+}
+.table-scroll {
+  scroll-timeline: --table-x inline;
+}
+.table-scroll-fade::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 2.5rem;
+  pointer-events: none;
+  background: linear-gradient(to left, white, transparent);
+  opacity: 0;
+  animation: table-fade linear both;
+  animation-timeline: --table-x;
+}
+@keyframes table-fade {
+  from,
+  90% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

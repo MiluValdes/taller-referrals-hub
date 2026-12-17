@@ -6,7 +6,7 @@ export const rejectionReasons = {
   inCandidateDatabase: "Already in Taller's candidate database",
 } as const;
 
-/** What the 'Admission' column shows. */
+/** What the 'Admission to the Program' column shows. */
 export const admissionLabels = {
   accepted: "Accepted",
   rejected: "Not accepted",

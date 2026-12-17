@@ -97,12 +97,12 @@ and the server log (on Vercel: **Logs**) says why.
 
 'Referred for' shows the position the referrer chose in the form, or 'Not specified' when it was left blank.
 
-The 'Echo roles' column lists every role pipeline the candidate is in, or was in, in Echo, Taller's ATS. Each entry
-shows, stacked: the role; the stage exactly as Echo names it; the position's own status in Echo (Open, On hold,
-Filled or Closed); and Echo's rating of the candidate for that role as 1–5 stars with Echo's label (e.g.
-'4 – Very good'), or '—' when Echo has no rating for that pipeline. Echo leaves candidates frozen in the last stage of
-a Filled or Closed position, so those entries are greyed out and tagged 'Role closed'; an On hold position stays
-active with an amber 'On hold' tag. With several processes in the same role, the most recent one counts. Entries go
+The 'Selection Processes' column lists every role pipeline the candidate is in, or was in, in Echo, Taller's ATS. Each entry
+is its own small light-grey card: the role in bold; the stage exactly as Echo names it; then, on one line, a pill with
+the position's own status in Echo ('Open', 'On hold' or 'Role closed') and Echo's rating of the candidate for that
+role as 1–5 stars with Echo's label (e.g. '4 – Very good'), or '—' when Echo has no rating for that pipeline. Echo
+leaves candidates frozen in the last stage of a Filled or Closed position, so those cards are greyed out with a
+'Role closed' pill; an On hold position stays active with an amber 'On hold' pill. With several processes in the same role, the most recent one counts. Entries go
 Open, then On hold, then Filled/Closed, most recent first within each group; the first 3 show inline and '+N more'
 reveals the rest in place (`config/echo.ts`, also the texts; derivation in `lib/echo-stage.ts`).
 
@@ -136,7 +136,7 @@ adjust once confirmed. Fields to confirm for this column:
 
 ## Admission
 
-The 'Admission' column says whether a referral counts for the Referrals Program: **Accepted**, or **Not accepted**
+The 'Admission to the Program' column says whether a referral counts for the Referrals Program: **Accepted**, or **Not accepted**
 with the first reason that applies in 'Reason', checking in this order (`lib/admission.ts`, texts in `config/admission.ts`):
 
 1. **Already worked at Taller** – the candidate is a current or former talent in Taller PSA's Talents Database.
@@ -166,13 +166,18 @@ names are in `httpPsaClient`, to adjust once confirmed.
 
 ## Per-role match and Best fit
 
-The table's columns are Candidate, Referred for, Echo roles, Best fit, Admission, Reason, Submitted and Country
-(admins see Referrer first). Under the table: 'We usually move forward with candidates rated 3 or higher.'
+The table's columns are Candidate, Referred for, Selection Processes, Best fit, Admission to the Program and
+Reason (admins see Referrer right after Candidate); headers and order live in `config/table.ts`. The submitted date
+and country show in small grey text under the candidate's name (e.g. 'Mar 4, 2026 · Argentina'). Candidate rows are
+separated by a strong divider with soft zebra and hover backgrounds. If the table is wider than the screen it scrolls
+sideways with the Candidate column kept in view and a fade on the right edge while there is more to see (the fade
+uses CSS scroll-driven animations, so browsers without them just show no fade). On phones each referral is a card with
+the same labels. Under the table: 'We usually move forward with candidates rated 3 or higher.'
 
 Matches use Echo's 1–5 scale and labels (1 Poor, 2 Fair, 3 Good, 4 Very good, 5 Excellent), only for **Accepted**
 referrals:
 
-- **Echo roles:** each pipeline shows Echo's own rating when it has one. Otherwise Claude (through the Anthropic API)
+- **Selection Processes:** each pipeline shows Echo's own rating when it has one. Otherwise Claude (through the Anthropic API)
   scores the candidate against that role's job description and requirements, shown with the same stars and label
   and a one-line reason on hover (tap on mobile). Admins also see a small 'Echo' or 'Estimated' next to each score.
 - **Best fit:** among the roles **Open** in Echo right now, the one the candidate fits best, with its stars and
