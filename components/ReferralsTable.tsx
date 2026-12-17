@@ -2,12 +2,11 @@ import { Suspense, type ReactNode } from "react";
 import { admissionLabels } from "@/config/admission";
 import { echoRolesInline, echoRoleTexts, stageLabels } from "@/config/echo";
 import { matchLabels, suggestionTexts, type MatchScore } from "@/config/suggestion";
+import { columnHeaders, tableColumns, type ColumnKey } from "@/config/table";
 import type { Admission } from "@/lib/admission";
 import type { EchoRoleEntry, EchoRoles } from "@/lib/echo-stage";
 import { referredFor, type Referral } from "@/lib/referrals";
 import type { Matches, RoleMatch } from "@/lib/suggestion";
-
-type Column = { header: string; cell: (r: Referral) => ReactNode };
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
@@ -28,6 +27,18 @@ function CandidateName({ referral }: { referral: Referral }) {
   );
 }
 
+/** The name, with the submitted date and country under it in small grey text. */
+function CandidateCell({ referral }: { referral: Referral }) {
+  return (
+    <>
+      <CandidateName referral={referral} />
+      <span className="mt-0.5 block text-xs whitespace-nowrap text-neutral-500">
+        {[dateFormat.format(new Date(referral.submittedAt)), referral.country].filter(Boolean).join(" · ")}
+      </span>
+    </>
+  );
+}
+
 function Stars({ score, muted = false }: { score: MatchScore; muted?: boolean }) {
   return (
     <span aria-hidden="true" className={muted ? "text-neutral-500" : "text-amber-600"}>
@@ -41,6 +52,7 @@ const tagStyles = {
   onHold: "bg-amber-100 text-amber-800 ring-amber-600/50",
   bestMatch: "bg-emerald-100 text-emerald-800 ring-emerald-600/50",
   roleClosed: "bg-neutral-200 text-neutral-700 ring-neutral-500/50",
+  open: "bg-white text-neutral-700 ring-neutral-300",
 };
 
 function Tag({ style, children }: { style: keyof typeof tagStyles; children: ReactNode }) {
@@ -83,19 +95,22 @@ async function EstimatedMatch({ matches, roleId, muted, showSource }: { matches:
   return match ? <MatchView match={match} muted={muted} showSource={showSource} /> : notAvailable;
 }
 
-/** One role pipeline, stacked: role, exact Echo stage, position status, match. Filled/Closed read as no longer active. */
+/**
+ * One role pipeline as its own card: role, exact Echo stage, then the position-status pill and the match on one line.
+ * Filled/Closed show 'Role closed' and read as no longer active.
+ */
 function EchoRoleItem({ entry, matches, showSource }: { entry: EchoRoleEntry; matches: Promise<Matches> | undefined; showSource: boolean }) {
   const closed = entry.positionStatus === "filled" || entry.positionStatus === "closed";
-  const status = echoRoleTexts.positionStatus[entry.positionStatus];
   return (
-    <li className={closed ? "text-neutral-500" : undefined}>
-      <span className="block font-medium">{entry.role}</span>
+    <li className={`rounded-lg bg-neutral-100 p-3 ring-1 ring-neutral-200 ring-inset ${closed ? "text-neutral-500" : ""}`}>
+      <span className="block font-semibold">{entry.role}</span>
       <span className="block">{entry.stage}</span>
-      <span className="mt-1 flex flex-wrap items-center gap-1 text-xs">
-        {entry.positionStatus === "on_hold" ? <Tag style="onHold">{status}</Tag> : <span>{status}</span>}
-        {closed && <Tag style="roleClosed">{echoRoleTexts.roleClosed}</Tag>}
-      </span>
-      <span className="mt-1 block text-xs">
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        {closed ? (
+          <Tag style="roleClosed">{echoRoleTexts.roleClosed}</Tag>
+        ) : (
+          <Tag style={entry.positionStatus === "on_hold" ? "onHold" : "open"}>{echoRoleTexts.positionStatus[entry.positionStatus]}</Tag>
+        )}
         {entry.echoRating ? (
           <MatchView match={{ source: "echo", score: entry.echoRating }} muted={closed} showSource={showSource} />
         ) : matches ? (
@@ -105,7 +120,7 @@ function EchoRoleItem({ entry, matches, showSource }: { entry: EchoRoleEntry; ma
         ) : (
           <span className="text-neutral-500">{echoRoleTexts.noRating}</span>
         )}
-      </span>
+      </div>
     </li>
   );
 }
@@ -117,7 +132,7 @@ function EchoRoleItem({ entry, matches, showSource }: { entry: EchoRoleEntry; ma
 function EchoRolesCell({ roles, matches, showSource }: { roles: EchoRoles | undefined; matches: Promise<Matches> | undefined; showSource: boolean }) {
   if (roles?.status === "inEcho") {
     const list = (entries: EchoRoleEntry[]) => (
-      <ul className="space-y-3">
+      <ul className="space-y-2.5">
         {entries.map((entry, i) => (
           <EchoRoleItem key={i} entry={entry} matches={matches} showSource={showSource} />
         ))}
@@ -125,7 +140,7 @@ function EchoRolesCell({ roles, matches, showSource }: { roles: EchoRoles | unde
     );
     const rest = roles.entries.slice(echoRolesInline);
     return (
-      <div className="space-y-3 md:min-w-52">
+      <div className="space-y-2.5 md:min-w-60">
         {list(roles.entries.slice(0, echoRolesInline))}
         {rest.length > 0 && (
           <details className="group">
@@ -185,18 +200,6 @@ function BestFit({ matches, showSource }: { matches: Promise<Matches> | undefine
     </Suspense>
   );
 }
-
-const referrerColumn: Column = {
-  header: "Referrer",
-  cell: (r) => r.referrerName || r.referrerEmail,
-};
-
-/** Columns after the candidate name. Add new columns here. */
-const columns: Column[] = [
-  { header: "Submitted", cell: (r) => dateFormat.format(new Date(r.submittedAt)) },
-  { header: "Country", cell: (r) => r.country },
-];
-
 /** Server component: only the cells rendered here reach the browser. */
 export function ReferralsTable({
   referrals,
@@ -211,26 +214,19 @@ export function ReferralsTable({
   matches: Map<number, Promise<Matches>>;
   showReferrer: boolean;
 }) {
-  const echoColumns: Column[] = [
-    { header: "Referred for", cell: (r) => referredFor(r) },
-    {
-      header: "Echo roles",
-      cell: (r) => <EchoRolesCell roles={echoRoles.get(r.row)} matches={matches.get(r.row)} showSource={showReferrer} />,
+  /** The cell of each column after Candidate; headers and order live in config/table.ts. */
+  const cells: Record<ColumnKey, (r: Referral) => ReactNode> = {
+    referrer: (r) => r.referrerName || r.referrerEmail,
+    referredFor: (r) => referredFor(r),
+    processes: (r) => <EchoRolesCell roles={echoRoles.get(r.row)} matches={matches.get(r.row)} showSource={showReferrer} />,
+    bestFit: (r) => <BestFit matches={matches.get(r.row)} showSource={showReferrer} />,
+    admission: (r) => <AdmissionBadge admission={admissions.get(r.row)} />,
+    reason: (r) => {
+      const admission = admissions.get(r.row);
+      return admission?.status === "rejected" ? <span className="block max-w-40 text-xs text-neutral-600">{admission.reason}</span> : "";
     },
-    { header: "Best fit", cell: (r) => <BestFit matches={matches.get(r.row)} showSource={showReferrer} /> },
-  ];
-  const admissionColumns: Column[] = [
-    { header: "Admission", cell: (r) => <AdmissionBadge admission={admissions.get(r.row)} /> },
-    {
-      header: "Reason",
-      cell: (r) => {
-        const admission = admissions.get(r.row);
-        return admission?.status === "rejected" ? admission.reason : "";
-      },
-    },
-  ];
-  const leading = showReferrer ? [referrerColumn, ...echoColumns] : echoColumns;
-  const shown = [...leading, ...admissionColumns, ...columns];
+  };
+  const shown = tableColumns(showReferrer);
 
   return (
     <>
@@ -238,12 +234,12 @@ export function ReferralsTable({
       <ul className="space-y-3 md:hidden">
         {referrals.map((r) => (
           <li key={r.row} className="rounded-xl bg-white p-4 text-neutral-900">
-            <CandidateName referral={r} />
-            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-              {shown.map((c) => (
-                <div key={c.header} className="contents">
-                  <dt className="text-neutral-500">{c.header}</dt>
-                  <dd className="text-neutral-800">{c.cell(r)}</dd>
+            <CandidateCell referral={r} />
+            <dl className="mt-3 space-y-2 text-sm">
+              {shown.map((k) => (
+                <div key={k}>
+                  <dt className="text-xs text-neutral-500">{columnHeaders[k]}</dt>
+                  <dd className="mt-0.5 text-neutral-800">{cells[k](r)}</dd>
                 </div>
               ))}
             </dl>
@@ -251,34 +247,36 @@ export function ReferralsTable({
         ))}
       </ul>
 
-      {/* Desktop: table */}
-      <div className="hidden overflow-x-auto rounded-xl bg-white text-neutral-900 md:block">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-neutral-200 bg-neutral-100 text-neutral-600">
-            <tr>
-              <th className="px-4 py-3 font-medium">Candidate</th>
-              {shown.map((c) => (
-                <th key={c.header} className="px-4 py-3 font-medium">
-                  {c.header}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200">
-            {referrals.map((r) => (
-              <tr key={r.row}>
-                <td className="px-4 py-3 align-top">
-                  <CandidateName referral={r} />
-                </td>
-                {shown.map((c) => (
-                  <td key={c.header} className="px-4 py-3 align-top text-neutral-800">
-                    {c.cell(r)}
-                  </td>
+      {/* Desktop: table; if it overflows, Candidate stays put and the right edge fades (globals.css) */}
+      <div className="table-scroll-fade relative hidden overflow-hidden rounded-xl bg-white text-neutral-900 md:block">
+        <div className="table-scroll overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b-2 border-neutral-300 bg-neutral-100 text-neutral-600">
+              <tr>
+                <th className="sticky left-0 z-10 bg-neutral-100 px-3 py-3 font-medium">{columnHeaders.candidate}</th>
+                {shown.map((k) => (
+                  <th key={k} className="px-3 py-3 font-medium">
+                    {columnHeaders[k]}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y-2 divide-neutral-300">
+              {referrals.map((r) => (
+                <tr key={r.row} className="bg-white even:bg-neutral-50 hover:bg-red-50">
+                  <td className="sticky left-0 z-10 bg-inherit px-3 py-4 align-top">
+                    <CandidateCell referral={r} />
+                  </td>
+                  {shown.map((k) => (
+                    <td key={k} className="px-3 py-4 align-top text-neutral-800">
+                      {cells[k](r)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </>
   );
