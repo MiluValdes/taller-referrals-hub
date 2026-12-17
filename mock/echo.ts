@@ -44,7 +44,7 @@ const openRoles: EchoRole[] = [
   },
 ];
 
-/** Roles that are not open: they never reach the suggestion, only the candidates' pipelines. */
+/** Roles that are not open: never a Best fit; scored only as a candidate's pipeline without Echo's rating. */
 const otherRoles: EchoRole[] = [
   { id: "r-6", title: "Java Developer", jobDescription: "Maintain a Spring monolith for a logistics client.", requirements: "3+ years with Java.", priority: "Medium", status: "filled" },
   { id: "r-7", title: "DevOps Engineer", jobDescription: "Run AWS infrastructure with Terraform.", requirements: "3+ years with AWS and Terraform.", priority: "High", status: "closed" },

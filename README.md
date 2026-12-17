@@ -45,9 +45,9 @@ Scripts:
 | `ECHO_API_TOKEN`     | In production     | Echo API token, sent as `Authorization: Bearer …`. Never logged.                             |
 | `PSA_API_URL`        | In production     | Base URL of Taller PSA's API, for the Talents Database (see [Admission](#admission)).        |
 | `PSA_API_TOKEN`      | In production     | Taller PSA API token, sent as `Authorization: Bearer …`. Never logged.                       |
-| `ANTHROPIC_API_KEY`  | In production     | Anthropic API key, for the suggested role and match (see [Suggested role and match](#suggested-role-and-match)). Never logged. |
+| `ANTHROPIC_API_KEY`  | In production     | Anthropic API key, for the per-role match and Best fit (see [Per-role match and Best fit](#per-role-match-and-best-fit)). Never logged. |
 | `ANTHROPIC_MODEL`    | No                | Claude model for the match. Defaults to `claude-sonnet-5-5`.                                 |
-| `KV_REST_API_URL`    | No                | Upstash Redis REST URL for the suggestion cache. Without it (or the token) the cache is in memory. |
+| `KV_REST_API_URL`    | No                | Upstash Redis REST URL for the match cache. Without it (or the token) the cache is in memory. |
 | `KV_REST_API_TOKEN`  | No                | Upstash Redis REST token. Never logged.                                                      |
 
 ## Google OAuth client
@@ -164,30 +164,50 @@ names are in `httpPsaClient`, to adjust once confirmed.
   Silva, Mateo Gómez), Valentina Rojas accepted despite an earlier 'Taller Referral' process, and the rest accepted.
   As with Echo, **never in production**: there, missing vars make every row show 'Pending check'.
 
-## Suggested role and match
+## Per-role match and Best fit
 
-For each **Accepted** referral, Claude (through the Anthropic API) picks the open Echo role that fits best and rates
-the fit 1–5 on Echo's scale (1 Poor, 2 Fair, 3 Good, 4 Very good, 5 Excellent), with a one-line reason shown on hover
-(tap on mobile). Inputs: the CV text, the LinkedIn URL (passed as is, never scraped), primary skill and the position
-referred for. Rejected and Pending referrals show '—' and are never sent. The table renders first; suggestions stream
-in per row, at most 3 Claude calls at a time (`config/suggestion.ts`, also the labels and texts).
+The table's columns are Candidate, Referred for, Echo roles, Best fit, Admission, Reason, Submitted and Country
+(admins see Referrer first). Under the table: 'We usually move forward with candidates rated 3 or higher.'
 
-Claude's answer must name a listed role, an integer score 1–5 and a reason; otherwise it is retried once, then the row
-shows 'Not available'. On equal fits the higher-priority role wins. Only role, score and reason reach the browser:
-the CV text, prompt and the rest of the model output stay on the server (`lib/suggestion.ts`).
+Matches use Echo's 1–5 scale and labels (1 Poor, 2 Fair, 3 Good, 4 Very good, 5 Excellent), only for **Accepted**
+referrals:
 
-Results are cached until the inputs change: CV file and its modified time, LinkedIn URL, primary skill, position and
-the open roles. On Vercel, add an Upstash Redis store (Vercel Marketplace → **Upstash for Redis**, which sets
+- **Echo roles:** each pipeline shows Echo's own rating when it has one. Otherwise Claude (through the Anthropic API)
+  scores the candidate against that role's job description and requirements, shown with the same stars and label
+  and a one-line reason on hover (tap on mobile). Admins also see a small 'Echo' or 'Estimated' next to each score.
+- **Best fit:** among the roles **Open** in Echo right now, the one the candidate fits best, with its stars and
+  label, a 'Best match' tag and 'Already in this process' (the candidate has a pipeline for it) or 'Not applied yet'.
+  Echo's own rating for a pipeline always wins over the computed score, here too. Equal scores go to the
+  higher-priority role (`rolePriorities`), then to a role the candidate is already in. With no open roles in Echo it
+  shows 'No open roles'; On hold, Filled and Closed roles are never chosen.
+
+Not accepted and Pending check referrals are never sent to Claude: their computed matches and Best fit show '—'
+(Echo's own ratings still show).
+
+Each Accepted candidate costs one Claude call, asking about every open role plus every pipeline role without Echo's
+rating (read through the Echo adapter). Inputs: the CV text, the LinkedIn URL (passed as is, never scraped), primary
+skill and the position referred for. The answer must give exactly one integer score 1–5 and a reason for each role
+asked about and name no other; otherwise it is retried once, then the row shows 'Not available'. The table renders
+first; matches stream in per row, at most 3 Claude calls at a time (`config/suggestion.ts`, also the labels and
+texts). Only role names, scores, labels, tags and the one-line reasons reach the browser: the CV text, prompt and
+the rest of the model output stay on the server (`lib/suggestion.ts`).
+
+Results are cached until the inputs change: CV file and its modified time, LinkedIn URL, primary skill, position,
+the open roles and the candidate's pipeline roles without Echo's rating (Echo's ratings themselves are applied on
+every load). On Vercel, add an Upstash Redis store (Vercel Marketplace → **Upstash for Redis**, which sets
 `KV_REST_API_URL` and `KV_REST_API_TOKEN`) so the cache is shared across instances; without it the cache is in memory.
 
 - Set `ANTHROPIC_API_KEY` (and `ANTHROPIC_MODEL` to use another model than `claude-sonnet-5-5`).
 - **CV:** read on the server from Drive (PDF, DOCX or Google Doc) with the same service account as the sheet.
   In Google Cloud enable the **Google Drive API** (as in step 1 of [Referrals Google Sheet](#referrals-google-sheet)),
   then share the Google Form's CV upload folder (in the form owner's Drive, usually
-  `<form name> (File responses)`) with the service account email as **Viewer**. If a CV can't be read, the match uses the
-  other inputs and its reason says the CV could not be read.
+  `<form name> (File responses)`) with the service account email as **Viewer**. If a CV can't be read, the matches use the
+  other inputs and their reasons say the CV could not be read.
 - With `DEMO_MODE=true`, or in local development without the key, a deterministic mock (word overlap, `mock/cv.ts` for
-  CVs) gives stable suggestions. **Never in production**: there, a missing key makes the rows show 'Not available'.
+  CVs) gives stable scores. The sample referrals then show: Lucía Fernández's Best fit is the role she is already in,
+  with Echo's rating; Andrés Castillo's is his own role, computed; Sofía Herrera's is a role she has not applied to
+  ('Not applied yet'); Diego Silva has computed and Echo-rated matches side by side; Not accepted referrals (e.g.
+  Javier Ruiz) show '—'. **Never in production**: there, a missing key makes the rows show 'Not available'.
 
 ## Deploy on Vercel
 

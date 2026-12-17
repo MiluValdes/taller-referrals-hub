@@ -1,7 +1,7 @@
 /**
  * Mock CVs for demo mode and local development, by the Drive file id in the sample referrals'
  * 'CV in English' links (`mock/referral-sheet.ts`). Andrés Castillo has no CV, so his
- * suggestion says the CV could not be read.
+ * match reasons say the CV could not be read.
  */
 export const mockCvs: Record<string, { modifiedTime: string; text: string }> = {
   "mock-cv-lucia": {

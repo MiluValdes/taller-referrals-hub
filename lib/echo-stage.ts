@@ -4,8 +4,11 @@ import { forEachConcurrently } from "@/lib/concurrency";
 import { getEchoClient, type EchoClient, type EchoProcess } from "@/lib/echo";
 import type { Referral } from "@/lib/referrals";
 
-/** One role pipeline of the candidate, as the 'Echo roles' column shows it. Only these fields reach the browser. */
-export type EchoRoleEntry = Pick<EchoProcess, "role" | "stage" | "positionStatus" | "echoRating">;
+/**
+ * One role pipeline of the candidate, as the 'Echo roles' column shows it. Only these fields reach the
+ * browser, except `roleId`: the server uses it to attach the computed match and never renders it.
+ */
+export type EchoRoleEntry = Pick<EchoProcess, "roleId" | "role" | "stage" | "positionStatus" | "echoRating">;
 
 /** What the 'Echo roles' column shows for one referral. */
 export type EchoRoles =
@@ -34,7 +37,7 @@ export function rolePipelines(processes: EchoProcess[]): EchoRoles {
   }
   const entries = [...byRole.values()]
     .sort((a, b) => statusOrder[a.positionStatus] - statusOrder[b.positionStatus]) // stable: keeps newest first
-    .map(({ role, stage, positionStatus, echoRating }) => ({ role, stage, positionStatus, echoRating }));
+    .map(({ roleId, role, stage, positionStatus, echoRating }) => ({ roleId, role, stage, positionStatus, echoRating }));
   return { status: "inEcho", entries };
 }
 

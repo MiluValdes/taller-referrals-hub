@@ -69,13 +69,13 @@ describe("rolePipelines", () => {
     ]);
     expect(result).toEqual({
       status: "inEcho",
-      entries: [{ role: "DevOps Engineer", stage: "Presented to Client", positionStatus: "open", echoRating: 4 }],
+      entries: [{ roleId: "x", role: "DevOps Engineer", stage: "Presented to Client", positionStatus: "open", echoRating: 4 }],
     });
   });
 
-  it("passes on only the shown fields: no source, dates or ids", () => {
+  it("passes on only the shown fields and the role id (never rendered): no source or dates", () => {
     const result = rolePipelines([proc({})]);
-    expect(result.status === "inEcho" && Object.keys(result.entries[0]).sort()).toEqual(["echoRating", "positionStatus", "role", "stage"]);
+    expect(result.status === "inEcho" && Object.keys(result.entries[0]).sort()).toEqual(["echoRating", "positionStatus", "role", "roleId", "stage"]);
   });
 
   it("marks a candidate with no processes as not in Echo", () => {
