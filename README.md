@@ -168,8 +168,8 @@ names are in `httpPsaClient`, to adjust once confirmed.
 
 The table's columns are Candidate, Referred for, Selection Processes, Best fit, Admission to the Program and
 Reason (admins see Referrer right after Candidate); headers and order live in `config/table.ts`. The submitted date
-and country show in small grey text under the candidate's name (e.g. 'Mar 4, 2026 · Argentina'). Candidate rows are
-separated by a strong divider with soft zebra and hover backgrounds. If the table is wider than the screen it scrolls
+and the country show in small grey text under the candidate's name, each on its own line. Candidate rows are
+separated by a strong divider with soft zebra and a very subtle grey hover (see [Look and feel](#look-and-feel)). If the table is wider than the screen it scrolls
 sideways with the Candidate column kept in view and a fade on the right edge while there is more to see (the fade
 uses CSS scroll-driven animations, so browsers without them just show no fade). On phones each referral is a card with
 the same labels. Under the table: 'We usually move forward with candidates rated 3 or higher.'
@@ -213,6 +213,36 @@ every load). On Vercel, add an Upstash Redis store (Vercel Marketplace → **Ups
   with Echo's rating; Andrés Castillo's is his own role, computed; Sofía Herrera's is a role she has not applied to
   ('Not applied yet'); Diego Silva has computed and Echo-rated matches side by side; Not accepted referrals (e.g.
   Javier Ruiz) show '—'. **Never in production**: there, a missing key makes the rows show 'Not available'.
+
+## Look and feel
+
+The app follows Taller's referrals promo video. Brand tokens (red `#ff4040`, gold `#f5a623` for stars, the `#f2f2f2`
+table header, the deep card shadow) live in `@theme` in `app/globals.css`, which also holds the page background and the
+entrance animation.
+
+- **Background (every page, sign-in included):** near-black with a large soft red glow, a dotted texture (1.5px dots
+  on a 44px grid) and a light vignette. CSS only, on a fixed layer, so it doesn't move on scroll. The glow sits low so
+  the red kicker and grey texts at the top stay readable on near-black.
+- **Header:** a chain-link logo (inline SVG, decorative) next to 'Taller Referrals Hub' in Fredoka. The page heading is
+  a red uppercase kicker, a big title and a subtitle; their texts, for referrers and admins, are in `config/page.ts`.
+- **Table:** one big white card (28px radius, deep shadow) with a light grey uppercase header row. Each candidate has a
+  round initials avatar whose pastel tint comes from a stable hash of the name, computed on the server
+  (`lib/avatar.ts`), then the name in dark ink (underlined when it links to LinkedIn) with the date and the country on
+  their own lines under it. Row hover is a 3% grey tint (the sticky Candidate cell follows it); nothing looks
+  selected. On phones each referral is a white card with the same styles.
+- **Active selection process:** a process is active when its position is Open or On hold and the candidate's Echo
+  stage is not a final one (`finalStages` in `config/echo.ts`, matched case-insensitively; worked out on the server in
+  `lib/active-process.ts`). Active cards are white with a 3px red left border and a red 'Active' pill, and come first
+  in the list, so they are never hidden behind '+N more'. The other cards stay soft grey, closed ones greyed out.
+- **Scale:** radii are 28px for cards (`rounded-card`), 16px for inner cards and boxes, and full for pills; one pill
+  size for every tag and badge; type steps from the 56px title and 20px names to `text-sm` body and `text-xs` labels.
+- **Pills and buttons:** soft filled pills (Accepted green, Not accepted red, Pending check grey, Open blue, On hold
+  amber, Role closed grey); 'Best match' and the main buttons are `#ff4040` pills with semibold white text. That
+  pairing is about 3.5:1, kept on purpose for the brand; every other text meets WCAG AA. The threshold note sits in a
+  soft red box under the table.
+- **Motion:** rows and cards fade and slide up over 200ms, staggered by a delay set on the server. Content that
+  streams in later doesn't replay it, and with `prefers-reduced-motion: reduce` there is no animation.
+- **Focus:** a red outline that shows on the dark background and inside the white cards.
 
 ## Deploy on Vercel
 

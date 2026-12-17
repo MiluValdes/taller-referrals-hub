@@ -19,4 +19,11 @@ export const echoRoleTexts = {
   roleClosed: "Role closed",
   noRating: "—",
   more: (count: number) => `+${count} more`,
+  active: "Active",
 } as const;
+
+/**
+ * Echo stages that end a process (matched case-insensitively, as whole names). A process on an Open or On hold
+ * position at any other stage is shown as active in 'Selection Processes'.
+ */
+export const finalStages = ["Hired", "Rejected", "Rejected by Client", "Not selected", "Withdrew", "Undesirable Behavior"];

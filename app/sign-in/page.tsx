@@ -22,12 +22,12 @@ export default async function SignInPage({
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-8 text-center text-neutral-900 shadow-sm">
+      <div className="w-full max-w-sm rounded-card bg-white p-8 text-center text-neutral-900 shadow-card">
         <h1 className="text-2xl font-semibold">Referrals Hub</h1>
         <p className="mt-2 text-sm text-neutral-600">Follow the people you referred to Taller.</p>
 
         {errorMessage && (
-          <p role="alert" className="mt-6 rounded-lg bg-amber-50 p-3 text-left text-sm text-amber-900">
+          <p role="alert" className="mt-6 rounded-2xl bg-amber-50 p-4 text-left text-sm text-amber-900">
             {errorMessage}
           </p>
         )}
@@ -41,7 +41,7 @@ export default async function SignInPage({
         >
           <button
             type="submit"
-            className="w-full rounded-lg bg-brand-red px-4 py-2.5 font-semibold text-white hover:bg-brand-red-hover"
+            className="w-full rounded-full bg-brand-red px-4 py-2.5 font-semibold text-white hover:bg-brand-red-hover"
           >
             Sign in with Google
           </button>
