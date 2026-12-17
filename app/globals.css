@@ -6,6 +6,13 @@
   --color-brand-red-hover: #e62e2e;
   /* Small red text on white: #ff4040 is only 3.5:1 there, this is 5:1 (WCAG AA). */
   --color-brand-red-dark: #d42a2a;
+  --color-brand-gold: #f5a623;
+  --color-card-header: #f2f2f2;
+  /* Row hover: a 3% grey tint, opaque so the sticky Candidate cell (bg-inherit) still hides what scrolls under it. */
+  --color-row-hover: #f7f7f7;
+  --shadow-card: 0 30px 80px rgba(0, 0, 0, 0.5);
+  /* Radius scale: cards 28px (rounded-card), inner cards and boxes rounded-2xl (16px), pills rounded-full. */
+  --radius-card: 28px;
   --font-sans: var(--font-fredoka), ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -13,6 +20,39 @@
   :where(a, button, select, summary):focus-visible {
     outline: 2px solid var(--color-brand-red);
     outline-offset: 2px;
+  }
+
+  /*
+   * Promo-video background on every page: a red glow behind the content, a dotted texture and a light vignette.
+   * A fixed layer under everything, so it never repeats or jumps on scroll. The glow sits low enough that the red
+   * kicker and grey texts at the top stay on near-black (AA contrast).
+   */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%),
+      radial-gradient(ellipse 65% 55% at 50% 62%, rgba(255, 64, 64, 0.28), transparent 100%),
+      radial-gradient(circle, rgba(255, 255, 255, 0.1) 0.75px, transparent 1.25px) 0 0 / 44px 44px;
+  }
+}
+
+/* Rows and mobile cards fade and slide up on load; the per-row delay is an inline style set on the server. */
+.entrance {
+  animation: entrance 200ms ease-out backwards;
+}
+@keyframes entrance {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entrance {
+    animation: none;
   }
 }
 
