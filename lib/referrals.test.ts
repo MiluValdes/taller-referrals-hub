@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { referralColumns } from "@/config/sheet";
-import { listReferrers, parseReferralSheet, scopeReferrals, type Referral } from "@/lib/referrals";
+import { listReferrers, parseReferralSheet, referredFor, scopeReferrals, type Referral } from "@/lib/referrals";
 import { mockReferralSheet } from "@/mock/referral-sheet";
 
 const all = parseReferralSheet(mockReferralSheet);
@@ -94,5 +94,15 @@ describe("listReferrers", () => {
       { email: "bruno.diaz@tallertechnologies.com", name: "Bruno Díaz" },
       { email: "carla.mendez@tallertechnologies.net", name: "Carla Méndez" },
     ]);
+  });
+});
+
+describe("referredFor", () => {
+  it("shows the position chosen in the form", () => {
+    expect(referredFor({ ...referral(""), position: "Data Engineer" })).toBe("Data Engineer");
+  });
+
+  it.each(["", "   "])("shows 'Not specified' for an empty position (%j)", (position) => {
+    expect(referredFor({ ...referral(""), position })).toBe("Not specified");
   });
 });

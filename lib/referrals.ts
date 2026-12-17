@@ -1,4 +1,4 @@
-import { referralColumns } from "@/config/sheet";
+import { positionNotSpecified, referralColumns } from "@/config/sheet";
 import { normalizeEmail } from "@/lib/access";
 
 /** One form submission. Server-side record: only rendered fields ever reach the browser. */
@@ -93,3 +93,6 @@ export function listReferrers(all: Referral[]): { email: string; name: string }[
   }
   return [...byEmail.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** What the 'Referred for' column shows: the position chosen in the form, or 'Not specified'. */
+export const referredFor = (r: Referral) => r.position.trim() || positionNotSpecified;

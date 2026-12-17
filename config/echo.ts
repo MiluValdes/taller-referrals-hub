@@ -4,8 +4,19 @@ export const echoCacheSeconds = 120;
 /** At most this many Echo lookups run at the same time while a page loads. */
 export const echoConcurrency = 5;
 
-/** What the 'Current stage' column shows when there is no Echo stage to show. */
+/** What the 'Echo roles' column shows when there are no Echo roles to show. */
 export const stageLabels = {
   notInEcho: "Received – pending review",
   unavailable: "Stage unavailable",
+} as const;
+
+/** Echo roles shown in the cell before the rest fold under '+N more'. */
+export const echoRolesInline = 3;
+
+/** Texts of the 'Echo roles' column. */
+export const echoRoleTexts = {
+  positionStatus: { open: "Open", on_hold: "On hold", filled: "Filled", closed: "Closed" },
+  roleClosed: "Role closed",
+  noRating: "—",
+  more: (count: number) => `+${count} more`,
 } as const;

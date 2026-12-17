@@ -1,10 +1,10 @@
 import { Suspense, type ReactNode } from "react";
 import { admissionLabels } from "@/config/admission";
-import { stageLabels } from "@/config/echo";
+import { echoRolesInline, echoRoleTexts, stageLabels } from "@/config/echo";
 import { matchLabels, suggestionTexts, type MatchScore } from "@/config/suggestion";
 import type { Admission } from "@/lib/admission";
-import type { CurrentStage } from "@/lib/echo-stage";
-import type { Referral } from "@/lib/referrals";
+import type { EchoRoleEntry, EchoRoles } from "@/lib/echo-stage";
+import { referredFor, type Referral } from "@/lib/referrals";
 import type { Suggestion } from "@/lib/suggestion";
 
 type Column = { header: string; cell: (r: Referral) => ReactNode };
@@ -28,16 +28,79 @@ function CandidateName({ referral }: { referral: Referral }) {
   );
 }
 
-function StageCell({ stage }: { stage: CurrentStage | undefined }) {
-  if (stage?.status === "inEcho") {
-    return (
-      <span>
-        <span className="font-medium">{stage.stage}</span>
-        {stage.role && <span className="block text-xs text-neutral-500">{stage.role}</span>}
+function Stars({ score, muted = false }: { score: MatchScore; muted?: boolean }) {
+  return (
+    <span aria-hidden="true" className={muted ? "text-neutral-500" : "text-amber-600"}>
+      {"★".repeat(score)}
+      <span className={muted ? "text-neutral-300" : "text-neutral-500"}>{"★".repeat(5 - score)}</span>
+    </span>
+  );
+}
+
+const tagStyles = {
+  onHold: "bg-amber-100 text-amber-800 ring-amber-600/50",
+  roleClosed: "bg-neutral-200 text-neutral-700 ring-neutral-500/50",
+};
+
+function Tag({ style, children }: { style: keyof typeof tagStyles; children: ReactNode }) {
+  return (
+    <span className={`inline-block rounded-full px-2 py-0.5 font-medium whitespace-nowrap ring-1 ring-inset ${tagStyles[style]}`}>
+      {children}
+    </span>
+  );
+}
+
+/** One role pipeline, stacked: role, exact Echo stage, position status, Echo's match. Filled/Closed read as no longer active. */
+function EchoRoleItem({ entry }: { entry: EchoRoleEntry }) {
+  const closed = entry.positionStatus === "filled" || entry.positionStatus === "closed";
+  const status = echoRoleTexts.positionStatus[entry.positionStatus];
+  return (
+    <li className={closed ? "text-neutral-500" : undefined}>
+      <span className="block font-medium">{entry.role}</span>
+      <span className="block">{entry.stage}</span>
+      <span className="mt-1 flex flex-wrap items-center gap-1 text-xs">
+        {entry.positionStatus === "on_hold" ? <Tag style="onHold">{status}</Tag> : <span>{status}</span>}
+        {closed && <Tag style="roleClosed">{echoRoleTexts.roleClosed}</Tag>}
       </span>
+      <span className="mt-1 block text-xs whitespace-nowrap">
+        {entry.echoRating ? (
+          <>
+            <Stars score={entry.echoRating} muted={closed} /> {`${entry.echoRating} – ${matchLabels[entry.echoRating]}`}
+          </>
+        ) : (
+          <span className="text-neutral-500">{echoRoleTexts.noRating}</span>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** Every Echo role pipeline; past the first few, a '+N more' that opens in place without client JavaScript. */
+function EchoRolesCell({ roles }: { roles: EchoRoles | undefined }) {
+  if (roles?.status === "inEcho") {
+    const list = (entries: EchoRoleEntry[]) => (
+      <ul className="space-y-3">
+        {entries.map((entry, i) => (
+          <EchoRoleItem key={i} entry={entry} />
+        ))}
+      </ul>
+    );
+    const rest = roles.entries.slice(echoRolesInline);
+    return (
+      <div className="space-y-3 md:min-w-52">
+        {list(roles.entries.slice(0, echoRolesInline))}
+        {rest.length > 0 && (
+          <details className="group">
+            <summary className="cursor-pointer list-none text-xs font-medium text-brand-red-dark group-open:hidden [&::-webkit-details-marker]:hidden">
+              {echoRoleTexts.more(rest.length)}
+            </summary>
+            {list(rest)}
+          </details>
+        )}
+      </div>
     );
   }
-  if (stage?.status === "notInEcho") return stageLabels.notInEcho;
+  if (roles?.status === "notInEcho") return stageLabels.notInEcho;
   return <span className="text-neutral-500">{stageLabels.unavailable}</span>;
 }
 
@@ -61,10 +124,7 @@ function MatchStars({ score, reason }: { score: MatchScore; reason: string }) {
   return (
     <details>
       <summary title={reason} className="cursor-pointer list-none whitespace-nowrap [&::-webkit-details-marker]:hidden">
-        <span aria-hidden="true" className="text-amber-600">
-          {"★".repeat(score)}
-          <span className="text-neutral-500">{"★".repeat(5 - score)}</span>
-        </span>
+        <Stars score={score} />
         <span className="sr-only">{`${score} out of 5, ${matchLabels[score]}`}</span>
       </summary>
       <p className="mt-1 max-w-xs text-xs text-neutral-600">{reason}</p>
@@ -97,27 +157,28 @@ const referrerColumn: Column = {
 
 /** Columns after the candidate name. Add new columns here. */
 const columns: Column[] = [
-  { header: "Position", cell: (r) => r.position },
   { header: "Submitted", cell: (r) => dateFormat.format(new Date(r.submittedAt)) },
   { header: "Country", cell: (r) => r.country },
-  { header: "Primary skill", cell: (r) => r.primarySkill },
 ];
 
 /** Server component: only the cells rendered here reach the browser. */
 export function ReferralsTable({
   referrals,
-  stages,
+  echoRoles,
   admissions,
   suggestions,
   showReferrer,
 }: {
   referrals: Referral[];
-  stages: Map<number, CurrentStage>;
+  echoRoles: Map<number, EchoRoles>;
   admissions: Map<number, Admission>;
   suggestions: Map<number, Promise<Suggestion>>;
   showReferrer: boolean;
 }) {
-  const stageColumn: Column = { header: "Current stage", cell: (r) => <StageCell stage={stages.get(r.row)} /> };
+  const echoColumns: Column[] = [
+    { header: "Referred for", cell: (r) => referredFor(r) },
+    { header: "Echo roles", cell: (r) => <EchoRolesCell roles={echoRoles.get(r.row)} /> },
+  ];
   const admissionColumns: Column[] = [
     { header: "Admission", cell: (r) => <AdmissionBadge admission={admissions.get(r.row)} /> },
     {
@@ -130,7 +191,7 @@ export function ReferralsTable({
     { header: "Suggested role", cell: (r) => <Suggested suggestion={suggestions.get(r.row)} part="role" /> },
     { header: "Match", cell: (r) => <Suggested suggestion={suggestions.get(r.row)} part="match" /> },
   ];
-  const leading = showReferrer ? [referrerColumn, stageColumn] : [stageColumn];
+  const leading = showReferrer ? [referrerColumn, ...echoColumns] : echoColumns;
   const shown = [...leading, ...admissionColumns, ...columns];
 
   return (
@@ -168,11 +229,11 @@ export function ReferralsTable({
           <tbody className="divide-y divide-neutral-200">
             {referrals.map((r) => (
               <tr key={r.row}>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 align-top">
                   <CandidateName referral={r} />
                 </td>
                 {shown.map((c) => (
-                  <td key={c.header} className="px-4 py-3 text-neutral-800">
+                  <td key={c.header} className="px-4 py-3 align-top text-neutral-800">
                     {c.cell(r)}
                   </td>
                 ))}

@@ -27,7 +27,15 @@ const referral = (fields: Partial<Referral> = {}): Referral => ({
   ...fields,
 });
 
-const process = (source: string, createdAt = "2025-01-01T00:00:00Z"): EchoProcess => ({ role: "R", stage: "S", source, createdAt });
+const process = (source: string, createdAt = "2025-01-01T00:00:00Z"): EchoProcess => ({
+  roleId: "r",
+  role: "R",
+  stage: "S",
+  positionStatus: "open",
+  echoRating: null,
+  source,
+  createdAt,
+});
 
 /** Decides one referral alone in the sheet, not in Taller PSA and with no Echo processes, unless overridden. */
 const decide = (r: Referral, { all = [r], isTalent = false as boolean | null, echo = [] as EchoProcess[] | null } = {}) =>

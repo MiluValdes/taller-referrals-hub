@@ -2,7 +2,7 @@ import { ReferralsTable } from "@/components/ReferralsTable";
 import { referralFormUrl } from "@/config/links";
 import { suggestionTexts } from "@/config/suggestion";
 import { getAdmissions } from "@/lib/admission";
-import { getCurrentStages } from "@/lib/echo-stage";
+import { getEchoRoles } from "@/lib/echo-stage";
 import { getAllReferrals, getReferralsPageData } from "@/lib/referral-sheet";
 import { requireUser } from "@/lib/session";
 import { getSuggestions } from "@/lib/suggestion";
@@ -23,8 +23,8 @@ export default async function MyReferralsPage({
     console.error("Could not read the referrals sheet:", error);
   }
   // Computed on every load; Echo answers are reused for at most 2 minutes (shared by both). Never throw.
-  const [stages, admissions] = data
-    ? await Promise.all([getCurrentStages(data.referrals), getAdmissions(data.referrals, await getAllReferrals())])
+  const [echoRoles, admissions] = data
+    ? await Promise.all([getEchoRoles(data.referrals), getAdmissions(data.referrals, await getAllReferrals())])
     : [new Map(), new Map()];
   // Not awaited: the table renders first and each row's suggestion streams in when ready.
   const suggestions = data ? getSuggestions(data.referrals, admissions) : new Map();
@@ -88,7 +88,7 @@ export default async function MyReferralsPage({
           <>
             <ReferralsTable
               referrals={data.referrals}
-              stages={stages}
+              echoRoles={echoRoles}
               admissions={admissions}
               suggestions={suggestions}
               showReferrer={user.isAdmin}

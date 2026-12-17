@@ -4,9 +4,12 @@ import { forEachConcurrently } from "@/lib/concurrency";
 import { getEchoClient, type EchoClient, type EchoProcess } from "@/lib/echo";
 import type { Referral } from "@/lib/referrals";
 
-/** What the 'Current stage' column shows for one referral. */
-export type CurrentStage =
-  | { status: "inEcho"; stage: string; role: string }
+/** One role pipeline of the candidate, as the 'Echo roles' column shows it. Only these fields reach the browser. */
+export type EchoRoleEntry = Pick<EchoProcess, "role" | "stage" | "positionStatus" | "echoRating">;
+
+/** What the 'Echo roles' column shows for one referral. */
+export type EchoRoles =
+  | { status: "inEcho"; entries: EchoRoleEntry[] }
   | { status: "notInEcho" }
   | { status: "unavailable" };
 
@@ -16,13 +19,23 @@ async function lookUpProcesses(client: EchoClient, identity: CandidateIdentity):
   return candidate ? client.listProcesses(candidate.id) : [];
 }
 
-/** The stage of the candidate's most recent Echo process, as Echo names it. */
-function latestStage(processes: EchoProcess[]): CurrentStage {
-  const latest = processes.reduce<EchoProcess | null>(
-    (best, p) => (!best || Date.parse(p.createdAt) > Date.parse(best.createdAt) ? p : best),
-    null,
-  );
-  return latest ? { status: "inEcho", stage: latest.stage, role: latest.role } : { status: "notInEcho" };
+const statusOrder: Record<EchoProcess["positionStatus"], number> = { open: 0, on_hold: 1, filled: 2, closed: 2 };
+
+/**
+ * One entry per role pipeline, from the candidate's most recent process in that role: Open, then
+ * On hold, then Filled/Closed, most recent first within each group.
+ */
+export function rolePipelines(processes: EchoProcess[]): EchoRoles {
+  if (!processes.length) return { status: "notInEcho" };
+  const byRole = new Map<string, EchoProcess>();
+  for (const p of [...processes].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
+    const key = p.roleId || p.role;
+    if (!byRole.has(key)) byRole.set(key, p);
+  }
+  const entries = [...byRole.values()]
+    .sort((a, b) => statusOrder[a.positionStatus] - statusOrder[b.positionStatus]) // stable: keeps newest first
+    .map(({ role, stage, positionStatus, echoRating }) => ({ role, stage, positionStatus, echoRating }));
+  return { status: "inEcho", entries };
 }
 
 /** Per-instance cache: answers are reused for at most `echoCacheSeconds`; failures are not kept. */
@@ -67,16 +80,16 @@ export async function getEchoProcesses(
   return processes;
 }
 
-/** The current Echo stage of each referral, by sheet row. Never throws: a failed lookup shows as 'unavailable'. */
-export async function getCurrentStages(
+/** Each referral's Echo role pipelines, by sheet row. Never throws: a failed lookup shows as 'unavailable'. */
+export async function getEchoRoles(
   referrals: Referral[],
   getClient: () => EchoClient = getEchoClient,
-): Promise<Map<number, CurrentStage>> {
+): Promise<Map<number, EchoRoles>> {
   const processes = await getEchoProcesses(referrals, getClient);
   return new Map(
-    referrals.map((r): [number, CurrentStage] => {
+    referrals.map((r): [number, EchoRoles] => {
       const p = processes.get(r.row);
-      return [r.row, p ? latestStage(p) : { status: "unavailable" }];
+      return [r.row, p ? rolePipelines(p) : { status: "unavailable" }];
     }),
   );
 }
