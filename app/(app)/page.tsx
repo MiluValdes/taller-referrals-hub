@@ -5,7 +5,7 @@ import { getAdmissions } from "@/lib/admission";
 import { getEchoRoles } from "@/lib/echo-stage";
 import { getAllReferrals, getReferralsPageData } from "@/lib/referral-sheet";
 import { requireUser } from "@/lib/session";
-import { getSuggestions } from "@/lib/suggestion";
+import { getMatches } from "@/lib/suggestion";
 
 export default async function MyReferralsPage({
   searchParams,
@@ -26,8 +26,8 @@ export default async function MyReferralsPage({
   const [echoRoles, admissions] = data
     ? await Promise.all([getEchoRoles(data.referrals), getAdmissions(data.referrals, await getAllReferrals())])
     : [new Map(), new Map()];
-  // Not awaited: the table renders first and each row's suggestion streams in when ready.
-  const suggestions = data ? getSuggestions(data.referrals, admissions) : new Map();
+  // Not awaited: the table renders first and each row's matches and Best fit stream in when ready.
+  const matches = data ? getMatches(data.referrals, admissions) : new Map();
 
   return (
     <section>
@@ -90,7 +90,7 @@ export default async function MyReferralsPage({
               referrals={data.referrals}
               echoRoles={echoRoles}
               admissions={admissions}
-              suggestions={suggestions}
+              matches={matches}
               showReferrer={user.isAdmin}
             />
             <p className="mt-3 text-sm text-neutral-400">{suggestionTexts.threshold}</p>

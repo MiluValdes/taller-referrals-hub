@@ -5,7 +5,7 @@ import { matchLabels, suggestionTexts, type MatchScore } from "@/config/suggesti
 import type { Admission } from "@/lib/admission";
 import type { EchoRoleEntry, EchoRoles } from "@/lib/echo-stage";
 import { referredFor, type Referral } from "@/lib/referrals";
-import type { Suggestion } from "@/lib/suggestion";
+import type { Matches, RoleMatch } from "@/lib/suggestion";
 
 type Column = { header: string; cell: (r: Referral) => ReactNode };
 
@@ -39,6 +39,7 @@ function Stars({ score, muted = false }: { score: MatchScore; muted?: boolean })
 
 const tagStyles = {
   onHold: "bg-amber-100 text-amber-800 ring-amber-600/50",
+  bestMatch: "bg-emerald-100 text-emerald-800 ring-emerald-600/50",
   roleClosed: "bg-neutral-200 text-neutral-700 ring-neutral-500/50",
 };
 
@@ -50,8 +51,40 @@ function Tag({ style, children }: { style: keyof typeof tagStyles; children: Rea
   );
 }
 
-/** One role pipeline, stacked: role, exact Echo stage, position status, Echo's match. Filled/Closed read as no longer active. */
-function EchoRoleItem({ entry }: { entry: EchoRoleEntry }) {
+const pending = <span className="animate-pulse text-neutral-400">…</span>;
+const dash = <span className="text-neutral-500">{suggestionTexts.none}</span>;
+const notAvailable = <span className="text-neutral-500">{suggestionTexts.notAvailable}</span>;
+
+/**
+ * Stars with Echo's label; a computed match also shows its reason on hover (title) and on tap or
+ * click (details). Admins see whether the score is Echo's or estimated.
+ */
+function MatchView({ match, muted = false, showSource }: { match: RoleMatch; muted?: boolean; showSource: boolean }) {
+  const label = (
+    <>
+      <Stars score={match.score} muted={muted} /> {`${match.score} – ${matchLabels[match.score]}`}
+      {showSource && <span className="ml-1 text-neutral-500">· {suggestionTexts.source[match.source]}</span>}
+    </>
+  );
+  if (match.source === "echo") return <span className="whitespace-nowrap">{label}</span>;
+  return (
+    <details>
+      <summary title={match.reason} className="cursor-pointer list-none whitespace-nowrap [&::-webkit-details-marker]:hidden">
+        {label}
+      </summary>
+      <p className="mt-1 max-w-xs text-xs whitespace-normal text-neutral-600">{match.reason}</p>
+    </details>
+  );
+}
+
+async function EstimatedMatch({ matches, roleId, muted, showSource }: { matches: Promise<Matches>; roleId: string; muted: boolean; showSource: boolean }) {
+  const m = await matches;
+  const match = m.status === "matched" ? m.estimated[roleId] : undefined;
+  return match ? <MatchView match={match} muted={muted} showSource={showSource} /> : notAvailable;
+}
+
+/** One role pipeline, stacked: role, exact Echo stage, position status, match. Filled/Closed read as no longer active. */
+function EchoRoleItem({ entry, matches, showSource }: { entry: EchoRoleEntry; matches: Promise<Matches> | undefined; showSource: boolean }) {
   const closed = entry.positionStatus === "filled" || entry.positionStatus === "closed";
   const status = echoRoleTexts.positionStatus[entry.positionStatus];
   return (
@@ -62,11 +95,13 @@ function EchoRoleItem({ entry }: { entry: EchoRoleEntry }) {
         {entry.positionStatus === "on_hold" ? <Tag style="onHold">{status}</Tag> : <span>{status}</span>}
         {closed && <Tag style="roleClosed">{echoRoleTexts.roleClosed}</Tag>}
       </span>
-      <span className="mt-1 block text-xs whitespace-nowrap">
+      <span className="mt-1 block text-xs">
         {entry.echoRating ? (
-          <>
-            <Stars score={entry.echoRating} muted={closed} /> {`${entry.echoRating} – ${matchLabels[entry.echoRating]}`}
-          </>
+          <MatchView match={{ source: "echo", score: entry.echoRating }} muted={closed} showSource={showSource} />
+        ) : matches ? (
+          <Suspense fallback={pending}>
+            <EstimatedMatch matches={matches} roleId={entry.roleId} muted={closed} showSource={showSource} />
+          </Suspense>
         ) : (
           <span className="text-neutral-500">{echoRoleTexts.noRating}</span>
         )}
@@ -75,13 +110,16 @@ function EchoRoleItem({ entry }: { entry: EchoRoleEntry }) {
   );
 }
 
-/** Every Echo role pipeline; past the first few, a '+N more' that opens in place without client JavaScript. */
-function EchoRolesCell({ roles }: { roles: EchoRoles | undefined }) {
+/**
+ * Every Echo role pipeline; past the first few, a '+N more' that opens in place without client JavaScript.
+ * Computed matches stream in for Accepted referrals (`matches`); the others show '—' where Echo has no rating.
+ */
+function EchoRolesCell({ roles, matches, showSource }: { roles: EchoRoles | undefined; matches: Promise<Matches> | undefined; showSource: boolean }) {
   if (roles?.status === "inEcho") {
     const list = (entries: EchoRoleEntry[]) => (
       <ul className="space-y-3">
         {entries.map((entry, i) => (
-          <EchoRoleItem key={i} entry={entry} />
+          <EchoRoleItem key={i} entry={entry} matches={matches} showSource={showSource} />
         ))}
       </ul>
     );
@@ -119,33 +157,31 @@ function AdmissionBadge({ admission }: { admission: Admission | undefined }) {
   );
 }
 
-/** Stars with the scale label as accessible text; the reason shows on hover (title) and on tap or click (details). */
-function MatchStars({ score, reason }: { score: MatchScore; reason: string }) {
+async function BestFitCell({ matches, showSource }: { matches: Promise<Matches>; showSource: boolean }) {
+  const m = await matches;
+  if (m.status !== "matched") return notAvailable;
+  if (!m.bestFit) return <span className="text-neutral-500">{suggestionTexts.noOpenRoles}</span>;
+  const { role, match, applied } = m.bestFit;
   return (
-    <details>
-      <summary title={reason} className="cursor-pointer list-none whitespace-nowrap [&::-webkit-details-marker]:hidden">
-        <Stars score={score} />
-        <span className="sr-only">{`${score} out of 5, ${matchLabels[score]}`}</span>
-      </summary>
-      <p className="mt-1 max-w-xs text-xs text-neutral-600">{reason}</p>
-    </details>
+    <div className="space-y-1 md:min-w-44">
+      <span className="block font-medium">{role}</span>
+      <span className="block text-xs">
+        <MatchView match={match} showSource={showSource} />
+      </span>
+      <span className="flex flex-wrap items-center gap-1 text-xs">
+        <Tag style="bestMatch">{suggestionTexts.bestMatch}</Tag>
+        <span className="text-neutral-600">{applied ? suggestionTexts.alreadyInProcess : suggestionTexts.notApplied}</span>
+      </span>
+    </div>
   );
 }
 
-async function SuggestionCell({ suggestion, part }: { suggestion: Promise<Suggestion>; part: "role" | "match" }) {
-  const s = await suggestion;
-  if (s.status !== "suggested") {
-    return <span className="text-neutral-500">{part === "role" ? suggestionTexts.notAvailable : suggestionTexts.none}</span>;
-  }
-  return part === "role" ? s.role : <MatchStars score={s.score} reason={s.reason} />;
-}
-
-/** Streams in once the row's suggestion is ready; '—' for referrals that get none (not Accepted). */
-function Suggested({ suggestion, part }: { suggestion: Promise<Suggestion> | undefined; part: "role" | "match" }) {
-  if (!suggestion) return <span className="text-neutral-500">{suggestionTexts.none}</span>;
+/** Streams in once the row's matches are ready; '—' for referrals that get none (not Accepted). */
+function BestFit({ matches, showSource }: { matches: Promise<Matches> | undefined; showSource: boolean }) {
+  if (!matches) return dash;
   return (
-    <Suspense fallback={<span className="animate-pulse text-neutral-400">…</span>}>
-      <SuggestionCell suggestion={suggestion} part={part} />
+    <Suspense fallback={pending}>
+      <BestFitCell matches={matches} showSource={showSource} />
     </Suspense>
   );
 }
@@ -166,18 +202,22 @@ export function ReferralsTable({
   referrals,
   echoRoles,
   admissions,
-  suggestions,
+  matches,
   showReferrer,
 }: {
   referrals: Referral[];
   echoRoles: Map<number, EchoRoles>;
   admissions: Map<number, Admission>;
-  suggestions: Map<number, Promise<Suggestion>>;
+  matches: Map<number, Promise<Matches>>;
   showReferrer: boolean;
 }) {
   const echoColumns: Column[] = [
     { header: "Referred for", cell: (r) => referredFor(r) },
-    { header: "Echo roles", cell: (r) => <EchoRolesCell roles={echoRoles.get(r.row)} /> },
+    {
+      header: "Echo roles",
+      cell: (r) => <EchoRolesCell roles={echoRoles.get(r.row)} matches={matches.get(r.row)} showSource={showReferrer} />,
+    },
+    { header: "Best fit", cell: (r) => <BestFit matches={matches.get(r.row)} showSource={showReferrer} /> },
   ];
   const admissionColumns: Column[] = [
     { header: "Admission", cell: (r) => <AdmissionBadge admission={admissions.get(r.row)} /> },
@@ -188,8 +228,6 @@ export function ReferralsTable({
         return admission?.status === "rejected" ? admission.reason : "";
       },
     },
-    { header: "Suggested role", cell: (r) => <Suggested suggestion={suggestions.get(r.row)} part="role" /> },
-    { header: "Match", cell: (r) => <Suggested suggestion={suggestions.get(r.row)} part="match" /> },
   ];
   const leading = showReferrer ? [referrerColumn, ...echoColumns] : echoColumns;
   const shown = [...leading, ...admissionColumns, ...columns];
