@@ -160,8 +160,8 @@ describe("getSuggestions", () => {
 
   it("prefers the higher-priority role when fits are equal", async () => {
     const twins: EchoRole[] = [
-      { id: "low", title: "Go Developer", jobDescription: "Go services.", requirements: "Go.", priority: "Low" },
-      { id: "high", title: "Go Engineer", jobDescription: "Go services.", requirements: "Go.", priority: "High" },
+      { id: "low", title: "Go Developer", jobDescription: "Go services.", requirements: "Go.", priority: "Low", status: "open" },
+      { id: "high", title: "Go Engineer", jobDescription: "Go services.", requirements: "Go.", priority: "High", status: "open" },
     ];
     const r = referral({ position: "Backend", primarySkill: "Go", cv: "" });
     const s = (await suggest([r], accepted(r), { echo: { ...mockEchoClient, listOpenRoles: async () => twins } })).get(r.row);

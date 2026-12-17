@@ -1,6 +1,6 @@
 # taller-referrals-hub
 
-Portal for Taller talents to track their referrals, admission and Echo stage.
+Portal for Taller talents to track their referrals, admission and Echo roles.
 
 Built with Next.js (App Router) + TypeScript + Tailwind, signs in with Google through Auth.js, deploys on Vercel.
 
@@ -41,7 +41,7 @@ Scripts:
 | `GOOGLE_SHEET_TAB`   | No                | Tab the form writes to. Defaults to `Control New Referrals (Form)`.                         |
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | In production | Service account email (see [Referrals Google Sheet](#referrals-google-sheet)). Required in production: without it the page shows an error (mock data only in demo mode or local development). |
 | `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY` | In production | The service account's `private_key`. Pasting it with literal `\n` sequences (as in the JSON file) works. |
-| `ECHO_API_URL`       | In production     | Base URL of Echo's API (see [Echo](#echo-current-stage)).                                   |
+| `ECHO_API_URL`       | In production     | Base URL of Echo's API (see [Echo roles](#echo-roles)).                                   |
 | `ECHO_API_TOKEN`     | In production     | Echo API token, sent as `Authorization: Bearer …`. Never logged.                             |
 | `PSA_API_URL`        | In production     | Base URL of Taller PSA's API, for the Talents Database (see [Admission](#admission)).        |
 | `PSA_API_TOKEN`      | In production     | Taller PSA API token, sent as `Authorization: Bearer …`. Never logged.                       |
@@ -93,22 +93,44 @@ server log names the missing env vars. Fake data never reaches real users. The r
 If the sheet can't be read (wrong key, sheet not shared, a required column renamed), the page shows a friendly error
 and the server log (on Vercel: **Logs**) says why.
 
-## Echo (current stage)
+## Echo roles
 
-The 'Current stage' column shows where each candidate is in Echo, Taller's ATS: the stage name exactly as Echo
-names it, plus the process's role. The candidate is looked up by email, then LinkedIn URL, then name (lowercase, no
-accents, spaces collapsed); the first match wins (`lib/candidate-match.ts`). With several processes, the most recent
-one counts. Not found in Echo: 'Received – pending review'. Echo down or answering an error: that row shows
-'Stage unavailable', the rest of the page still loads and the server log says why (never with the token).
-Stages are looked up on every page load, at most 5 at a time, and Echo answers are reused for at most 2 minutes
-(`config/echo.ts`), so a stage change in Echo shows up within 2 minutes.
+'Referred for' shows the position the referrer chose in the form, or 'Not specified' when it was left blank.
 
-All Echo access goes through the adapter in `lib/echo.ts` (find a candidate, list their processes, list open roles).
-Echo's API is not documented yet: its paths and field names are all in `httpEchoClient`, to adjust once confirmed.
+The 'Echo roles' column lists every role pipeline the candidate is in, or was in, in Echo, Taller's ATS. Each entry
+shows, stacked: the role; the stage exactly as Echo names it; the position's own status in Echo (Open, On hold,
+Filled or Closed); and Echo's rating of the candidate for that role as 1–5 stars with Echo's label (e.g.
+'4 – Very good'), or '—' when Echo has no rating for that pipeline. Echo leaves candidates frozen in the last stage of
+a Filled or Closed position, so those entries are greyed out and tagged 'Role closed'; an On hold position stays
+active with an amber 'On hold' tag. With several processes in the same role, the most recent one counts. Entries go
+Open, then On hold, then Filled/Closed, most recent first within each group; the first 3 show inline and '+N more'
+reveals the rest in place (`config/echo.ts`, also the texts; derivation in `lib/echo-stage.ts`).
+
+The candidate is looked up by email, then LinkedIn URL, then name (lowercase, no accents, spaces collapsed); the
+first match wins (`lib/candidate-match.ts`). Not found in Echo: 'Received – pending review'. Echo down or answering
+an error: that row shows 'Stage unavailable', the rest of the page still loads and the server log says why (never
+with the token). Echo is asked on every page load, at most 5 lookups at a time, and its answers are reused for at
+most 2 minutes, so a change in Echo shows up within 2 minutes. Only the role, stage, position status and rating reach
+the browser: process sources, dates and ids stay on the server.
+
+All Echo access goes through the adapter in `lib/echo.ts` (find a candidate, list their processes, list open roles,
+read any role by id). Echo's API is not documented yet: its paths and field names are all in `httpEchoClient`, to
+adjust once confirmed. Fields to confirm for this column:
+
+| Field (assumed)                   | Meaning                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------ |
+| process `role_id`                 | The role (pipeline) the process belongs to.                                          |
+| process `role_status`, role `status` | The position's status: `open`, `on_hold` (or 'On hold'), `filled`, `closed`. Anything else counts as closed and logs a warning. |
+| process `rating`                  | Echo's 1–5 rating for that pipeline; empty or out of range shows '—'.                |
+| `GET /roles/{id}`                 | Any role by id, whatever its status (404 means no such role).                       |
 
 - Set `ECHO_API_URL` and `ECHO_API_TOKEN` (locally in `.env.local`, on Vercel in **Settings → Environment Variables**).
-- With `DEMO_MODE=true`, or in local development without those vars, the app uses the mock Echo in `mock/echo.ts`:
-  the sample referrals get a mix of stages, and Sofía Herrera and Camila Torres show 'Received – pending review'.
+- With `DEMO_MODE=true`, or in local development without those vars, the app uses the mock Echo in `mock/echo.ts`.
+  The sample referrals then show every case: Sofía Herrera and Camila Torres are not in Echo ('Received – pending
+  review'); Lucía Fernández (with Echo's rating) and Andrés Castillo (without) have one open pipeline; Diego Silva has
+  5 pipelines (Open, On hold, Filled and two Closed, so '+2 more'); Mateo Gómez has a Filled position frozen at
+  'Rejected by Client'; Javier Ruiz's only position is Closed and his 'Referred for' is 'Not specified'; Valentina
+  Rojas has an On hold position and a Closed one.
   As with the sheet, **never in production**: there, missing vars make every row show 'Stage unavailable' and the
   server log names the missing vars.
 

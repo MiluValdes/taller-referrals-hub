@@ -22,3 +22,6 @@ export const referralColumns = {
   cv: "Your Referral's CV in English",
   primarySkill: "What is your primary skill?",
 } as const;
+
+/** What the 'Referred for' column shows when the referrer left the position blank. */
+export const positionNotSpecified = "Not specified";
